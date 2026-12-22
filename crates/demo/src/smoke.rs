@@ -11,7 +11,7 @@ use engine::{
 use glam::Vec2;
 use height::VerticalInterval;
 
-const TOTAL_TICKS: usize = 240;
+const TOTAL_TICKS: usize = 460;
 
 fn body_by_id(world: &mut World, id: u64) -> PhysicsBody {
     let mut query = world.query::<(&StableId, &PhysicsBody)>();
@@ -48,22 +48,35 @@ fn smoke_script(
             VerticalInterval::new(0.0, 1.9),
         ));
     }
-    // Move the player right until it has pushed the upper-layer enemy,
-    // avoiding squeezing that enemy into the layer 1 wall.
+    // Phase 1: move right, climb the stairs, push the upper-layer enemy and
+    // stop before squeezing it into the wall. Phase 2: walk back left down the
+    // same stairs and verify the automatic layer transition back to ground.
     for (id, mut intent) in &mut intents {
         if id.0 == scenario::PLAYER_ID {
-            let stop = bodies
+            let Some((_, body)) = bodies
                 .iter()
                 .find(|(stable, _)| stable.0 == scenario::PLAYER_ID)
-                .is_some_and(|(_, body)| {
-                    body.layer == LayerId::new(scenario::UPPER) && body.position.x >= 4.2
-                });
-            if stop {
-                intent.direction = Vec2::ZERO;
-                intent.speed = 0.0;
+            else {
+                continue;
+            };
+            if current >= 250 {
+                let done = body.layer == LayerId::new(scenario::GROUND) && body.position.x <= -3.0;
+                if done {
+                    intent.direction = Vec2::ZERO;
+                    intent.speed = 0.0;
+                } else {
+                    intent.direction = Vec2::NEG_X;
+                    intent.speed = tuning.player_speed;
+                }
             } else {
-                intent.direction = Vec2::X;
-                intent.speed = tuning.player_speed;
+                let stop = body.layer == LayerId::new(scenario::UPPER) && body.position.x >= 4.2;
+                if stop {
+                    intent.direction = Vec2::ZERO;
+                    intent.speed = 0.0;
+                } else {
+                    intent.direction = Vec2::X;
+                    intent.speed = tuning.player_speed;
+                }
             }
         }
     }
@@ -97,16 +110,22 @@ fn validate(app: &mut App) -> Result<(), String> {
     }
     let world = app.world_mut();
     let player = body_by_id(world, scenario::PLAYER_ID);
-    if player.layer != LayerId::new(scenario::UPPER) || player.foot_y < 1.7 {
+    if player.layer != LayerId::new(scenario::GROUND) || player.foot_y > 0.1 {
         return Err(format!(
-            "player did not climb to upper layer: layer={:?} y={}",
-            player.layer, player.foot_y
+            "player did not descend back to ground layer: layer={:?} y={} pos={:?}",
+            player.layer, player.foot_y, player.position
         ));
     }
-    if player.position.x < 4.0 {
+    if player.position.x > -2.5 {
         return Err(format!(
-            "player did not reach the raised platform: {:?}",
+            "player did not walk back down the stairs: {:?}",
             player.position
+        ));
+    }
+    if stats.last_layer_transitions < 2 {
+        return Err(format!(
+            "expected climb + descend layer transitions, got {}",
+            stats.last_layer_transitions
         ));
     }
 

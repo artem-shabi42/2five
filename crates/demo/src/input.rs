@@ -9,25 +9,54 @@ use height::VerticalInterval;
 
 pub fn demo_input(
     keys: Res<ButtonInput<KeyCode>>,
+    camera: Query<&Transform, With<Camera3d>>,
     mut intents: Query<(&StableId, &mut MoveIntent)>,
     bodies: Query<(&StableId, &PhysicsBody)>,
     mut impulses: MessageWriter<ApplyImpulse>,
     mut explosions: MessageWriter<Explode>,
     mut transitions: MessageWriter<TransitionLayer>,
 ) {
-    let mut direction = Vec2::ZERO;
+    // Camera-relative horizontal basis: W is forward/up on screen, S back,
+    // A left and D right. With the angled top-down camera this maps to -Z/+Z
+    // and -X/+X in the XZ world plane.
+    let (forward, right) = camera
+        .iter()
+        .next()
+        .map(|transform| {
+            let f = transform.rotation * Vec3::NEG_Z;
+            let r = transform.rotation * Vec3::X;
+            let f2 = Vec2::new(f.x, f.z).normalize_or_zero();
+            let r2 = Vec2::new(r.x, r.z).normalize_or_zero();
+            (
+                if f2.length_squared() > 0.5 {
+                    f2
+                } else {
+                    Vec2::NEG_Y
+                },
+                if r2.length_squared() > 0.5 {
+                    r2
+                } else {
+                    Vec2::X
+                },
+            )
+        })
+        .unwrap_or((Vec2::NEG_Y, Vec2::X));
+
+    let mut forward_input = 0.0;
     if keys.pressed(KeyCode::KeyW) {
-        direction.y += 1.0;
+        forward_input += 1.0;
     }
     if keys.pressed(KeyCode::KeyS) {
-        direction.y -= 1.0;
+        forward_input -= 1.0;
+    }
+    let mut right_input = 0.0;
+    if keys.pressed(KeyCode::KeyD) {
+        right_input += 1.0;
     }
     if keys.pressed(KeyCode::KeyA) {
-        direction.x -= 1.0;
+        right_input -= 1.0;
     }
-    if keys.pressed(KeyCode::KeyD) {
-        direction.x += 1.0;
-    }
+    let direction = forward * forward_input + right * right_input;
     let moving = direction.length_squared() > 0.0;
     let tuning = scenario::tuning();
     for (id, mut intent) in &mut intents {

@@ -73,6 +73,23 @@ pub fn build_field() -> HeightField {
         2.0,
         1,
     ));
+
+    // Matching staircase traversal on layer 1 so the player can walk back
+    // down automatically. The bottom step explicitly transitions to layer 0.
+    for i in 0..5 {
+        let x = -2.0 + (i as f32 + 0.5) * 0.8;
+        let height = (i + 1) as f32 * 0.4;
+        let mut area = HeightArea::flat(
+            AreaShape::Rect(Rect::new(Vec2::new(x, 0.0), Vec2::new(0.4, 1.0))),
+            layer_upper(),
+            height,
+            20,
+        );
+        if i == 0 {
+            area = area.with_transition(layer_ground());
+        }
+        field.add_area(area);
+    }
     field
 }
 
@@ -170,14 +187,27 @@ pub fn prism_requests() -> Vec<SpawnPrism> {
         upper,
     ));
     prisms.push(SpawnPrism::from_rect(
-        Vec2::new(4.0, -2.8),
-        Vec2::new(2.8, 0.18),
+        Vec2::new(4.5, -2.8),
+        Vec2::new(2.5, 0.18),
         high,
         upper,
     ));
     prisms.push(SpawnPrism::from_rect(
-        Vec2::new(4.0, 2.8),
-        Vec2::new(2.8, 0.18),
+        Vec2::new(4.5, 2.8),
+        Vec2::new(2.5, 0.18),
+        high,
+        upper,
+    ));
+    // Left rails leave a gap for the stairs at z in [-1, 1].
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(2.0, -1.9),
+        Vec2::new(0.18, 0.9),
+        high,
+        upper,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(2.0, 1.9),
+        Vec2::new(0.18, 0.9),
         high,
         upper,
     ));

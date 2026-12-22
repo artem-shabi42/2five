@@ -52,7 +52,7 @@ pub fn spawn_scene(
             fov: 38.0_f32.to_radians(),
             ..default()
         }),
-        Transform::from_xyz(12.5, 13.5, 16.5).looking_at(Vec3::new(1.0, 0.8, 0.0), Vec3::Y),
+        Transform::from_xyz(1.5, 13.0, 17.0).looking_at(Vec3::new(1.5, 0.8, 0.0), Vec3::Y),
     ));
 
     commands.spawn((

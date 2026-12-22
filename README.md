@@ -19,16 +19,18 @@ Physics runs in Bevy's `FixedUpdate` at 60 Hz with a defensive timestep clamp.
   multi-layer filters, swept circle vs rect/OBB, sliding contacts, ray casts,
   and a layer-partitioned spatial hash that indexes multi-layer objects in
   every covered layer bucket.
-- `crates/height` — pure 2.5D height model: layers, vertical intervals, flat and
-  ramp areas with priority, proportional height smoothing, step-up threshold,
-  gravity for drops, and ramp/stairs/teleport transition helpers.
+- `crates/height` — pure 2.5D height model and queries: layers, vertical
+  intervals, flat/ramp areas with priority, `height_at`, `support_below`,
+  `smoothing_step` and `gravity_integrate`. Gameplay thresholds and layer
+  transition rules are not baked into this crate; the game passes them in.
 - `crates/dynamics` — pure dynamic simulation: static prisms, dynamic circles,
   swept sliding movement, circle-circle separation/response, deterministic
   ordering by body id, and layer-filtered radial impulses/explosions.
 - `crates/engine` — Bevy integration: components, resources, queued ECS
   messages (`SpawnBody`, `SpawnPrism`, `TeleportBody`, `TransitionLayer`,
   `ApplyImpulse`, `Explode`), multi-layer builders (`with_layers`,
-  `Explode::multi_layer`), and chained systems in `FixedUpdate`.
+  `Explode::multi_layer`), and chained systems in `FixedUpdate`. Height/falling
+  policy is left to game systems; the demo implements it in `height_policy.rs`.
 - `crates/demo` — interactive two-layer Bevy demo and headless smoke scenario.
 
 ## Demo
@@ -63,9 +65,9 @@ just smoke        # cargo run -p demo -- --smoke
 
 ## Interactive site
 
-`site/index.html` is a self-contained explanation page with live RU/EN switching,
-interactive layer/mask playground, swept collision comparison, height-field stairs
-demo and a 2.5D explosion visualization. Open it directly or serve the folder:
+`site/index.html` is a self-contained, plain-language explanation page with live
+RU/EN switching, a layer/mask playground and a height-policy stairs demo. Open it
+directly or serve the folder:
 
 ```sh
 python3 -m http.server -d site 8000

@@ -10,7 +10,6 @@ use bevy::prelude::*;
 use collision::{LayerFilter, LayerMask};
 use dynamics::{Explosion, PrismId, StaticPrism};
 use glam::Vec2;
-use height::HeightState;
 use logging::{debug, warn};
 
 pub fn apply_spawn_bodies(
@@ -125,28 +124,18 @@ pub fn apply_layer_transitions(
         };
         let target_position = request.position.unwrap_or(body.position);
         let old_layer = body.layer;
-        let mut state = HeightState {
-            layer: body.layer,
-            foot_y: body.foot_y,
-            vertical_velocity: body.vertical_velocity,
-            grounded: body.grounded,
-        };
-        height::teleport(
-            &mut state,
-            &heights.0,
-            request.target_layer,
-            target_position,
-            request.foot_y,
-        );
+        let target_y = request
+            .foot_y
+            .unwrap_or_else(|| heights.0.height_at(request.target_layer, target_position));
         body.position = target_position;
-        body.layer = state.layer;
+        body.layer = request.target_layer;
         if body.layers == old_layer.bit() {
-            body.layers = state.layer.bit();
+            body.layers = request.target_layer.bit();
             if body.mask == old_layer.bit() {
-                body.mask = state.layer.bit();
+                body.mask = request.target_layer.bit();
             }
         }
-        body.foot_y = state.foot_y;
+        body.foot_y = target_y;
         body.vertical_velocity = 0.0;
         body.grounded = true;
         if request.clear_velocity {

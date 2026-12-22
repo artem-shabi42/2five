@@ -9,4 +9,4 @@ pub use messages::{
     ApplyImpulse, BodyRef, Explode, SpawnBody, SpawnPrism, TeleportBody, TransitionLayer,
 };
 pub use plugin::{EnginePlugin, PhysicsSet};
-pub use resources::{EngineStats, HeightMap, HeightSettings, NextStableId, PhysicsSettings};
+pub use resources::{EngineStats, HeightMap, NextStableId, PhysicsSettings};

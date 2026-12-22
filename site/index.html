@@ -3,276 +3,299 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="2five — standalone deterministic 2.5D collision and physics engine for Bevy.">
-  <title>2five — 2.5D collision & physics engine</title>
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="hero.css">
-  <link rel="stylesheet" href="layout.css">
-  <link rel="stylesheet" href="demos.css">
-  <link rel="stylesheet" href="sections.css">
+  <title>2five — как работает 2.5D движок</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#top" aria-label="2five home">
-      <span class="brand-mark">2.5</span>
-      <span class="brand-name">2five</span>
-    </a>
-    <nav class="nav" aria-label="Main navigation">
-      <a href="#world" data-i18n="navWorld">Мир</a>
-      <a href="#architecture" data-i18n="navArchitecture">Архитектура</a>
-      <a href="#layers" data-i18n="navLayers">Слои</a>
-      <a href="#collision" data-i18n="navCollision">Коллизии</a>
-      <a href="#height" data-i18n="navHeight">Высота</a>
-      <a href="#tick" data-i18n="navTick">FixedUpdate</a>
-      <a href="#commands" data-i18n="navCommands">Запуск</a>
-    </nav>
-    <div class="lang-switch" role="group" aria-label="Language">
-      <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
-      <button type="button" class="lang-btn" data-lang="en">EN</button>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="#top">2five</a>
+      <span class="header-sub" data-i18n="headerSub">заметки о 2.5D движке для Bevy</span>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" class="lang-btn is-active" data-lang="ru">RU</button>
+        <button type="button" class="lang-btn" data-lang="en">EN</button>
+      </div>
     </div>
   </header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow" data-i18n="heroEyebrow">2.5D collision &amp; physics engine for Bevy</p>
-        <h1 data-i18n="heroTitle">Физика, которая понимает высоту</h1>
-        <p class="lead" data-i18n="heroLead">Детерминированный 2.5D-движок: XZ-плоскость, высота по Y, явные слои и непрерывные столкновения. Вся математика реализована в этом workspace, без Rapier, Parry и Avian.</p>
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#layers" data-i18n="heroCtaLayers">Разобрать слои</a>
-          <a class="btn" href="#collision" data-i18n="heroCtaCollision">Посмотреть swept-коллизии</a>
-        </div>
-        <dl class="stats">
-          <div><dt data-i18n="factFixedTitle">60 Гц</dt><dd data-i18n="factFixedText">фиксированный шаг</dd></div>
-          <div><dt data-i18n="factUnitsTitle">1 = 1 м</dt><dd data-i18n="factUnitsText">XZ-плоскость, Y — высота</dd></div>
-          <div><dt data-i18n="factLayersTitle">32</dt><dd data-i18n="factLayersText">слоя в битовой маске</dd></div>
-          <div><dt data-i18n="factDepsTitle">0</dt><dd data-i18n="factDepsText">внешних physics-движков</dd></div>
-        </dl>
-      </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="orbit orbit-a"></div>
-        <div class="orbit orbit-b"></div>
-        <div class="layer-stack">
-          <div class="layer-card layer-card-a">
-            <span>L1</span>
-            <small data-i18n="heroCardUpper">верхний слой</small>
-          </div>
-          <div class="layer-card layer-card-b">
-            <span>L0</span>
-            <small data-i18n="heroCardGround">нижний слой</small>
-          </div>
-        </div>
-      </div>
-    </section>
+  <div class="page" id="top">
+    <aside class="toc" aria-label="Содержание">
+      <p class="toc-title" data-i18n="tocTitle">Содержание</p>
+      <a href="#intro" data-i18n="tocIntro">1. С чего начать</a>
+      <a href="#layers" data-i18n="tocLayers">2. Слои простыми словами</a>
+      <a href="#height" data-i18n="tocHeight">3. Высота, подъём и падение</a>
+      <a href="#collision" data-i18n="tocCollision">4. Столкновения в XZ</a>
+      <a href="#tick" data-i18n="tocTick">5. Один тик движка</a>
+      <a href="#usage" data-i18n="tocUsage">6. Как этим пользоваться</a>
+      <a href="#faq" data-i18n="tocFaq">7. Частые вопросы</a>
+    </aside>
 
-    <section id="world" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="worldEyebrow">Живая модель</p>
-        <h2 data-i18n="worldTitle">Два уровня, одна XZ-плоскость</h2>
-        <p class="section-lead" data-i18n="worldLead">Слои могут перекрываться в XZ. Столкновение считается только на общем слое, разрешённом обеими масками, и только при перекрытии вертикальных интервалов. Нажмите «Взрыв» и выберите слои — импульс получит только тот слой, который попал в фильтр.</p>
-      </div>
-      <div class="demo-card">
-        <div class="demo-toolbar">
-          <div class="segmented" role="group" aria-label="Explosion layers">
-            <button type="button" class="seg-btn is-active" data-explode-layers="0" data-i18n="isoLayer0">Слой 0</button>
-            <button type="button" class="seg-btn" data-explode-layers="1" data-i18n="isoLayer1">Слой 1</button>
-            <button type="button" class="seg-btn" data-explode-layers="both" data-i18n="isoLayerBoth">Слои 0 + 1</button>
-          </div>
-          <div class="toolbar-actions">
-            <button type="button" class="btn btn-primary btn-small" id="iso-explode" data-i18n="isoExplode">Взрыв</button>
-            <button type="button" class="btn btn-small" id="iso-reset" data-i18n="isoReset">Сброс</button>
-          </div>
+    <main class="content">
+      <section class="opening">
+        <h1 data-i18n="h1">Как работает движок 2five</h1>
+        <p class="lead" data-i18n="lead">Это объяснение без маркетинга: что именно лежит в библиотеке, что приходится решать самой игре и почему слои устроены именно так.</p>
+        <div class="note">
+          <strong data-i18n="mainIdeaTitle">Главная мысль</strong>
+          <p data-i18n="mainIdeaText">Библиотека не знает, что такое «персонаж», «лестница», «прыжок» или «падение». Она умеет отвечать на геометрические вопросы: где поверхность, что стоит на пути, с кем пересекается круг, что находится под ногами. А правила «можно ли зайти на ступеньку», «пора ли падать» и «когда переключить слой» пишет игра.</p>
         </div>
-        <div class="canvas-wrap">
-          <canvas id="iso-canvas" width="960" height="500"></canvas>
-        </div>
-        <p class="demo-caption" data-i18n="isoCaption">Красные тела — слой 0, фиолетовые — слой 1. Взрыв на слое 0 не задевает тела слоя 1, даже когда они стоят в той же XZ-точке. Режим «0 + 1» — тот самый многослойный удар вверх.</p>
-      </div>
-    </section>
+      </section>
 
-    <section id="architecture" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="archEyebrow">Архитектура</p>
-        <h2 data-i18n="archTitle">Шесть маленьких крейтов</h2>
-        <p class="section-lead" data-i18n="archLead">Ядро не зависит от Bevy и тестируется отдельно. Bevy используется только как ECS/runtime в интеграционном крейте и демо.</p>
-      </div>
-      <div class="card-grid">
-        <article class="card">
-          <span class="card-tag">crates/logging</span>
-          <h3 data-i18n="archLoggingTitle">Логи</h3>
-          <p data-i18n="archLoggingText">Макросы debug!, info!, warn!, error!. debug! компилируется в no-op в release.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag">crates/collision</span>
-          <h3 data-i18n="archCollisionTitle">Чистая геометрия</h3>
-          <p data-i18n="archCollisionText">Круги, Rect, OBB, Ray, swept circle vs OBB, скольжение, маски слоёв и spatial hash по слоям.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag">crates/height</span>
-          <h3 data-i18n="archHeightTitle">2.5D высота</h3>
-          <p data-i18n="archHeightText">HeightField, плоские и наклонные области с приоритетом, ступени, рампы, телепорт, step-up и гравитация.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag">crates/dynamics</span>
-          <h3 data-i18n="archDynamicsTitle">Динамика</h3>
-          <p data-i18n="archDynamicsText">StaticPrism, DynamicBody, масса и inv_mass, damping, разделение кругов, импульсы и взрывы.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag">crates/engine</span>
-          <h3 data-i18n="archEngineTitle">Bevy-интеграция</h3>
-          <p data-i18n="archEngineText">EnginePlugin, компоненты и очереди сообщений: SpawnBody, SpawnPrism, TeleportBody, TransitionLayer, ApplyImpulse, Explode.</p>
-        </article>
-        <article class="card">
-          <span class="card-tag">crates/demo</span>
-          <h3 data-i18n="archDemoTitle">Демо и smoke</h3>
-          <p data-i18n="archDemoText">Два перекрывающихся слоя, игрок, враги, лестница, взрыв и headless-проверка сценария через --smoke.</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="layers" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="layersEyebrow">Слои и маски</p>
-        <h2 data-i18n="layersTitle">Membership + mask = взаимодействие</h2>
-        <p class="section-lead" data-i18n-html="layersLead"><code>layers</code> — на каких слоях существует объект. <code>mask</code> — какие слои он готов задевать. Контакт возможен, только если есть общий слой из <code>layers</code>, который разрешён обеими масками.</p>
-      </div>
-      <div class="layer-demo card">
-        <div class="layer-demo-top">
-          <div class="preset-row">
-            <button type="button" class="btn btn-small" data-layer-preset="separate" data-i18n="presetSeparate">Разные слои</button>
-            <button type="button" class="btn btn-small" data-layer-preset="sword" data-i18n="presetSword">Удар мечом вверх</button>
-            <button type="button" class="btn btn-small" data-layer-preset="blocked" data-i18n="presetBlocked">Маска запрещает</button>
+      <section id="intro">
+        <h2><span>1</span> <span data-i18n="hIntro">С чего начать</span></h2>
+        <p data-i18n="introP1">Мир в 2five — это плоскость XZ и отдельная высота Y. Если смотреть сверху, объекты двигаются и сталкиваются в XZ. Высота Y нужна, чтобы понимать, на каком этаже находится объект и перекрываются ли объекты по вертикали.</p>
+        <p data-i18n="introP2">Вся симуляция идёт фиксированными шагами по 1/60 секунды. На каждом шаге движок делает одни и те же операции в одном и том же порядке, поэтому результат повторяется от запуска к запуску.</p>
+        <div class="three-col">
+          <div class="plain-card">
+            <h3 data-i18n="introCard1Title">Геометрия</h3>
+            <p data-i18n="introCard1Text">Круги, прямоугольники, OBB, лучи, swept-проверки и запрос «что находится под точкой».</p>
           </div>
-          <div class="layer-legend">
-            <span><i class="dot dot-a"></i>A</span>
-            <span><i class="dot dot-b"></i>B</span>
-            <span data-i18n="legendMember">L = membership</span>
-            <span data-i18n="legendMask">M = mask</span>
+          <div class="plain-card">
+            <h3 data-i18n="introCard2Title">Слои</h3>
+            <p data-i18n="introCard2Text">Битовые метки на объектах. Они отвечают на вопрос «кто с кем вообще может столкнуться».</p>
+          </div>
+          <div class="plain-card">
+            <h3 data-i18n="introCard3Title">Правила игры</h3>
+            <p data-i18n="introCard3Text">Порог ступеньки, гравитация, плавность подъёма и переключение слоёв задаются в игре.</p>
           </div>
         </div>
-        <div id="layer-rows" class="layer-rows"></div>
-        <div class="layer-result" id="layer-result" aria-live="polite"></div>
-      </div>
-    </section>
+      </section>
 
-    <section id="collision" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="collisionEyebrow">Swept collision</p>
-        <h2 data-i18n="collisionTitle">Без туннелирования и с скольжением</h2>
-        <p class="section-lead" data-i18n="collisionLead">Движок не двигает круг «на шаг и потом проверяет». Он ищет первый момент касания вдоль всего вектора перемещения, ставит тело в точку контакта и убирает нормальную компоненту скорости — тело скользит вдоль стены.</p>
-      </div>
-      <div class="demo-card">
-        <div class="demo-toolbar">
-          <label class="slider-label" for="swept-speed">
-            <span data-i18n="sweptSpeed">Скорость</span>
-            <input id="swept-speed" type="range" min="8" max="90" value="70" step="2">
-            <output id="swept-speed-out">70</output>
-          </label>
-          <div class="toolbar-actions">
-            <button type="button" class="btn btn-small" id="swept-restart" data-i18n="sweptRestart">Заново</button>
+      <section id="layers">
+        <h2><span>2</span> <span data-i18n="hLayers">Слои простыми словами</span></h2>
+        <p data-i18n="layersP1">Слой — это просто номер-метка, как этаж в доме или цветной стикер на коробке. Номеров максимум 32, потому что набор слоёв хранится как 32-битная маска.</p>
+        <p data-i18n-html="layersP2">У каждого коллайдера, тела, взрыва и запроса есть две вещи: <code>layers</code> и <code>mask</code>. Это разные вещи, и путать их — главная ошибка.</p>
+
+        <table class="explain-table">
+          <thead>
+            <tr>
+              <th data-i18n="tableField">Поле</th>
+              <th data-i18n="tableMeaning">Что значит</th>
+              <th data-i18n="tableExample">Пример</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>layers</code></td>
+              <td data-i18n="layersColLayers">На каких слоях объект реально существует.</td>
+              <td data-i18n="layersExampleLayers">Враг стоит на этаже 1 → <code>{1}</code>. Удар мечом задевает этажи 0 и 1 → <code>{0, 1}</code>.</td>
+            </tr>
+            <tr>
+              <td><code>mask</code></td>
+              <td data-i18n="layersColMask">С какими слоями объект готов взаимодействовать.</td>
+              <td data-i18n="layersExampleMask">Обычное тело хочет сталкиваться только со своим этажом → <code>{1}</code>. Удар мечом готов задеть оба → <code>{0, 1}</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3 data-i18n="layersRuleTitle">Правило столкновения</h3>
+        <p data-i18n-html="layersRuleText">Сначала берём общие слои: <code>common = A.layers &amp; B.layers</code>. Если общих слоёв нет — взаимодействия нет. Потом проверяем, что в <code>common</code> есть хотя бы один слой, который разрешён маской A и маской B.</p>
+        <pre class="formula"><code>common = A.layers &amp; B.layers
+contact = common != 0
+       &amp;&amp; (common &amp; A.mask) != 0
+       &amp;&amp; (common &amp; B.mask) != 0</code></pre>
+        <p data-i18n="layersRuleNote">Плюс к этому на общем слое должны перекрываться вертикальные интервалы <code>[foot_y, foot_y + height]</code>.</p>
+
+        <div class="examples">
+          <div class="example ok">
+            <strong data-i18n="ex1Title">Пример 1. Меч бьёт вверх</strong>
+            <p data-i18n-html="ex1Text">Меч: <code>layers = {0,1}</code>, <code>mask = {0,1}</code>. Враг на слое 1: <code>layers = {1}</code>, <code>mask = {1}</code>. Общий слой — 1, обе маски его разрешают. Попадание есть.</p>
+          </div>
+          <div class="example bad">
+            <strong data-i18n="ex2Title">Пример 2. Взрыв на слое 0</strong>
+            <p data-i18n-html="ex2Text">Взрыв: <code>layers = {0}</code>, <code>mask = {0}</code>. Враг на слое 1: <code>layers = {1}</code>. Общих слоёв нет вообще. Враг не пошевелится, даже если стоит в той же точке XZ.</p>
+          </div>
+          <div class="example bad">
+            <strong data-i18n="ex3Title">Пример 3. Меч существует на двух слоях, но маска запрещает</strong>
+            <p data-i18n-html="ex3Text">Меч: <code>layers = {0,1}</code>, но <code>mask = {0}</code>. Враг на слое 1. Общий слой 1 есть, но маска меча его не разрешает — столкновения нет.</p>
           </div>
         </div>
-        <div class="canvas-wrap">
-          <canvas id="swept-canvas" width="960" height="320"></canvas>
-        </div>
-        <p class="demo-caption" data-i18n="sweptCaption">Слева — наивный шаг position += velocity * dt: на большой скорости круг перепрыгивает стену. Справа — тот же шаг через swept-проверку: контакт находится до стены, нормальная скорость гасится, остаётся скольжение по касательной.</p>
-      </div>
-    </section>
 
-    <section id="height" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="heightEyebrow">HeightField</p>
-        <h2 data-i18n="heightTitle">Лестница, порог шага и переход слоя</h2>
-        <p class="section-lead" data-i18n-html="heightLead">Высота хранится как площади с приоритетом. Ступени поднимают поверхность на 0.4 м — это меньше <code>step_up = 0.5 м</code>. По достижении верха область переключает активный <code>layer</code>, а высота сглаживается пропорционально: <code>factor = min(1, rate * dt)</code>.</p>
-      </div>
-      <div class="demo-card">
-        <div class="demo-toolbar">
-          <label class="slider-label" for="height-x">
-            <span data-i18n="heightPosition">Позиция X</span>
-            <input id="height-x" type="range" min="-3" max="6.5" value="-2.8" step="0.02">
+        <h3 data-i18n="layersVsHeightTitle">Слой и высота — это не одно и то же</h3>
+        <p data-i18n="layersVsHeightText">Слой — логическая метка для фильтрации. Высота Y — настоящее число в метрах. На одном слое могут быть разные высоты: пол на 0 м, ступеньки, платформа на 2 м. И наоборот: два разных слоя могут находиться на одной высоте. Именно поэтому в движке отдельно есть фильтр слоёв и отдельно вертикальный интервал.</p>
+
+        <div class="interactive" id="layer-demo">
+          <div class="interactive-head">
+            <div>
+              <h3 data-i18n="demoLayersTitle">Проверь сам</h3>
+              <p data-i18n="demoLayersHelp">Нажимай L (layers) и M (mask) у объектов A и B. Внизу сразу видно, будет ли взаимодействие.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" data-preset="separate" data-i18n="presetSeparate">Разные слои</button>
+              <button type="button" data-preset="sword" data-i18n="presetSword">Удар мечом вверх</button>
+              <button type="button" data-preset="blocked" data-i18n="presetBlocked">Маска запрещает</button>
+            </div>
+          </div>
+          <div id="layer-rows" class="layer-rows"></div>
+          <div id="layer-result" class="result-line"></div>
+        </div>
+      </section>
+
+      <section id="height">
+        <h2><span>3</span> <span data-i18n="hHeight">Высота, подъём и падение</span></h2>
+        <p data-i18n="heightP1">В библиотеке есть HeightField — это таблица поверхностей. У каждой поверхности есть слой, форма в XZ, высота (плоская или рампа) и приоритет. Если несколько областей перекрываются, выбирается область с большим приоритетом.</p>
+        <p data-i18n="heightP2">Библиотека не содержит никаких «step_up = 0.5» или «gravity = 20». Она даёт только функции-запросы:</p>
+        <ul class="plain-list">
+          <li data-i18n-html="heightFn1"><code>height_at(layer, xz)</code> — какая высота поверхности на этом слое в точке XZ.</li>
+          <li data-i18n-html="heightFn2"><code>sample(layer, xz)</code> — то же самое, но ещё с индексом области и приоритетом.</li>
+          <li data-i18n-html="heightFn3"><code>support_below(layers, xz, from_y, max_drop)</code> — есть ли под точкой опора в пределах указанного расстояния. Возвращает слой, высоту и дистанцию до поверхности.</li>
+          <li data-i18n-html="heightFn4"><code>smoothing_step(current, target, rate, dt)</code> — чистая функция плавного приближения к цели.</li>
+          <li data-i18n-html="heightFn5"><code>gravity_integrate(y, velocity_y, gravity, dt)</code> — чистая функция интегрирования вертикальной скорости.</li>
+        </ul>
+
+        <h3 data-i18n="heightPolicyTitle">Что пишет игра</h3>
+        <p data-i18n="heightPolicyText">Игра сама решает, какой перепад считается ступенькой, что считать падением, с какой скоростью сглаживать высоту и когда переключать слой. В демо это вынесено в отдельный файл height_policy.rs:</p>
+        <pre class="code"><code>// Правила придумывает игра, а не библиотека.
+let step_up = 0.5;               // что считаем ступенькой
+let step_down = 0.5;             // что прощаем при спуске
+let gravity = 20.0;              // ускорение падения
+let rate = 12.0;                 // скорость сглаживания
+
+// 1. Спрашиваем у поля, есть ли опора под ногами.
+let support = field.support_below(
+    LayerMask::from_layer(body.layer),
+    body.position,
+    body.foot_y + step_up,
+    step_up + step_down,
+);
+
+// 2. Игра сама выбирает реакцию.
+match support {
+    Some(s) =&gt; {
+        body.foot_y = smoothing_step(body.foot_y, s.height, rate, dt);
+    }
+    None =&gt; {
+        // Ничего под ногами — значит, по правилам игры это падение.
+        let (y, vy) = gravity_integrate(
+            body.foot_y, body.vertical_velocity, gravity, dt,
+        );
+        ...
+    }
+}</code></pre>
+        <p data-i18n="heightFallText">Падение заканчивается там, где игра решила: например, когда новая высота стала ниже поверхности на текущем слое. Никакого встроенного «transition_to layer 1» в HeightArea больше нет: если игре нужно переключить слой на верху лестницы, она проверяет это условие сама и меняет layer у тела.</p>
+
+        <div class="interactive">
+          <div class="interactive-head">
+            <div>
+              <h3 data-i18n="demoHeightTitle">Посмотри, как это работает</h3>
+              <p data-i18n="demoHeightHelp">Двигай ползунок по X. В демо заданы правила: ступенька до 0.5 м, плавность 12/с, гравитация 20 м/с². Сверху на лестнице игра переключает слой 0 → 1, внизу — обратно.</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="height-play" data-i18n="heightAuto">Пройти автоматически</button>
+            </div>
+          </div>
+          <label class="range-row" for="height-x">
+            <span data-i18n="heightX">Позиция X</span>
+            <input id="height-x" type="range" min="-3.2" max="6.2" value="-2.8" step="0.02">
             <output id="height-x-out">-2.80</output>
           </label>
-          <div class="toolbar-actions">
-            <button type="button" class="btn btn-small btn-primary" id="height-play" data-i18n="heightPlay">Автоподъём</button>
+          <canvas id="height-canvas" width="920" height="270"></canvas>
+          <table class="readout-table">
+            <tbody>
+              <tr><th data-i18n="readLayer">Активный слой</th><td id="read-layer">0</td></tr>
+              <tr><th data-i18n="readSurface">Поверхность под точкой</th><td id="read-surface">0.00 м</td></tr>
+              <tr><th data-i18n="readSupport">Опора под ногами</th><td id="read-support">—</td></tr>
+              <tr><th data-i18n="readDecision">Решение игры</th><td id="read-decision">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="collision">
+        <h2><span>4</span> <span data-i18n="hCollision">Столкновения в XZ</span></h2>
+        <p data-i18n="collisionP1">Все объекты в XZ — это круги (тела) и OBB/прямоугольники (стены и блоки). Круг против стены проверяется не «переместили и потом смотрим», а через swept-проверку: движок ищет первый момент касания вдоль всего вектора перемещения.</p>
+        <div class="two-col">
+          <div class="plain-card">
+            <h3 data-i18n="collisionSweptTitle">Swept + скольжение</h3>
+            <p data-i18n="collisionSweptText">Круг не может проскочить сквозь тонкую стену даже на большой скорости. В точке касания нормальная составляющая скорости убирается, а касательная остаётся — тело скользит вдоль стены.</p>
+          </div>
+          <div class="plain-card">
+            <h3 data-i18n="collisionPairTitle">Круг против круга</h3>
+            <p data-i18n="collisionPairText">Сначала проверяются слой и вертикальный интервал. Потом тела расталкиваются по нормали с учётом обратной массы и получают импульс, если летят навстречу друг другу.</p>
+          </div>
+          <div class="plain-card">
+            <h3 data-i18n="collisionBroadTitle">Spatial hash</h3>
+            <p data-i18n="collisionBroadText">Чтобы не проверять все пары подряд, объекты раскладываются по ячейкам сетки. У каждой ячейки есть номер слоя. Многослойный объект кладётся сразу в несколько слоёных сеток.</p>
+          </div>
+          <div class="plain-card">
+            <h3 data-i18n="collisionExplosionTitle">Импульсы и взрывы</h3>
+            <p data-i18n="collisionExplosionText">Взрыв — это радиальный запрос с фильтром слоёв и вертикального интервала. Для каждого подходящего тела считается направление от центра и сила с линейным затуханием по расстоянию.</p>
           </div>
         </div>
-        <div class="canvas-wrap">
-          <canvas id="height-canvas" width="960" height="320"></canvas>
-        </div>
-        <div class="readout-grid">
-          <div><span data-i18n="heightReadoutLayer">Активный слой</span><strong id="height-layer-out">0</strong></div>
-          <div><span data-i18n="heightReadoutTarget">Цель высоты</span><strong id="height-target-out">0.00 м</strong></div>
-          <div><span data-i18n="heightReadoutCurrent">Сглаженная высота</span><strong id="height-current-out">0.00 м</strong></div>
-          <div><span data-i18n="heightReadoutState">Состояние</span><strong id="height-state-out"></strong></div>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <section id="tick" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="tickEyebrow">FixedUpdate</p>
-        <h2 data-i18n="tickTitle">Детерминированный порядок каждого тика</h2>
-        <p class="section-lead" data-i18n="tickLead">Симуляция идёт в Bevy FixedUpdate с фиксированным dt. Все тела собираются в стабильном порядке по StableId, а команды применяются системами в явной цепочке PhysicsSet.</p>
-      </div>
-      <div class="tick-layout">
-        <ol class="timeline">
-          <li><span>01</span><div><strong data-i18n="tick1Title">Commands</strong><p data-i18n="tick1Text">Spawn, teleport, transition, impulse и explosion применяются из очередей сообщений.</p></div></li>
-          <li><span>02</span><div><strong data-i18n="tick2Title">Input</strong><p data-i18n="tick2Text">MoveIntent превращается в скорость кинематического тела.</p></div></li>
-          <li><span>03</span><div><strong data-i18n="tick3Title">Movement</strong><p data-i18n="tick3Text">Swept circle vs OBB, скольжение и депенетрация статических призм.</p></div></li>
-          <li><span>04</span><div><strong data-i18n="tick4Title">Overlap</strong><p data-i18n="tick4Text">Разделение кругов и импульсный отклик в порядке возрастания BodyId.</p></div></li>
-          <li><span>05</span><div><strong data-i18n="tick5Title">Height</strong><p data-i18n="tick5Text">Сглаживание высоты, step-up проверка и явный переход между слоями.</p></div></li>
-          <li><span>06</span><div><strong data-i18n="tick6Title">Finalize</strong><p data-i18n="tick6Text">Статистика тика, счётчики тел и призм.</p></div></li>
+      <section id="tick">
+        <h2><span>5</span> <span data-i18n="hTick">Один тик движка</span></h2>
+        <p data-i18n="tickP1">Симуляция идёт в Bevy FixedUpdate. Порядок систем зафиксирован, чтобы всё было детерминированно.</p>
+        <ol class="steps">
+          <li><strong data-i18n="step1Title">Commands</strong><span data-i18n="step1Text">Применяются очереди сообщений: спавн, телепорт, смена слоя, импульс, взрыв.</span></li>
+          <li><strong data-i18n="step2Title">Input</strong><span data-i18n="step2Text">MoveIntent превращается в скорость кинематического тела.</span></li>
+          <li><strong data-i18n="step3Title">Movement</strong><span data-i18n="step3Text">Swept-движение, скольжение и расталкивание со статическими призмами.</span></li>
+          <li><strong data-i18n="step4Title">Overlap</strong><span data-i18n="step4Text">Круги расталкиваются между собой в порядке возрастания StableId.</span></li>
+          <li><strong data-i18n="step5Title">Правила игры</strong><span data-i18n="step5Text">Игра сама двигает высоту, решает про подъём и падение, переключает слой.</span></li>
+          <li><strong data-i18n="step6Title">Finalize</strong><span data-i18n="step6Text">Статистика тика.</span></li>
         </ol>
-        <pre class="code-block" aria-label="Rust example"><code><span class="c">// crates/engine/src/plugin.rs</span>
-app.configure_sets(FixedUpdate, (
-    PhysicsSet::Commands,
-    PhysicsSet::Input,
-    PhysicsSet::Movement,
-    PhysicsSet::Overlap,
-    PhysicsSet::Height,
-    PhysicsSet::Finalize,
-).chain());</code></pre>
-      </div>
-    </section>
+        <p data-i18n="tickP2">Внутри библиотеки нет системы, которая сама решает «это падение». Если игре нужна гравитация — она добавляет свою систему в FixedUpdate после Overlap и использует функции HeightField и math-хелперы.</p>
+      </section>
 
-    <section id="commands" class="section">
-      <div class="section-head">
-        <p class="eyebrow" data-i18n="commandsEyebrow">Запуск</p>
-        <h2 data-i18n="commandsTitle">Команды и управление демо</h2>
-        <p class="section-lead" data-i18n="commandsLead">Проект собирается Cargo, dev-команды описаны в Justfile. Для интерактивного демо нужны окно и ввод, а smoke-режим проходит полностью headless и возвращает код 0.</p>
-      </div>
-      <div class="commands-grid">
-        <div class="card">
-          <h3 data-i18n="commandsJustTitle">Justfile</h3>
-          <pre class="code-block"><code>just check
+      <section id="usage">
+        <h2><span>6</span> <span data-i18n="hUsage">Как этим пользоваться</span></h2>
+        <p data-i18n="usageP1">Минимальный набор действий в игре:</p>
+        <pre class="code"><code>// 1. Задаём поверхности и слои (это данные игры).
+let mut field = HeightField::new();
+field.add_layer(HeightLayer::new(LayerId::new(0), 0.0));
+field.add_layer(HeightLayer::new(LayerId::new(1), 2.0));
+add_stairs(&amp;mut field, LayerId::new(0), start, end, 2.0, 0.0, 2.0, 5, 10);
+
+// 2. Спавним тела и препятствия сообщениями.
+spawn_bodies.write(SpawnBody::dynamic(pos, radius, height, mass, layer));
+spawn_prisms.write(SpawnPrism::from_rect(center, half_extents, interval, layer));
+
+// 3. В своей системе FixedUpdate решаем правила игры.
+let support = field.support_below(mask, pos, foot_y + step_up, probe_distance);
+// подъём, падение, смена слоя, телепорт — всё это пишет игра.
+</code></pre>
+        <pre class="code"><code>just check
 just test
 just clippy
-just smoke
-just run</code></pre>
-        </div>
-        <div class="card">
-          <h3 data-i18n="commandsControlsTitle">Управление демо</h3>
-          <ul class="key-list">
-            <li><kbd>W A S D</kbd><span data-i18n="keyMove">двигать кинематического игрока</span></li>
-            <li><kbd>Space</kbd><span data-i18n="keyExplode">взрыв на текущем слое игрока</span></li>
-            <li><kbd>Q</kbd><span data-i18n="keyStrike">многослойный удар вверх (слои 0 + 1)</span></li>
-            <li><kbd>E</kbd><span data-i18n="keyImpulse">импульс ближайшему врагу на том же слое</span></li>
-            <li><kbd>R</kbd><span data-i18n="keyReset">телепорт игрока на слой 0</span></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-  </main>
+just run       # 3D-демо с камерой под углом
+just smoke     # headless-проверка сценария</code></pre>
+      </section>
 
-  <footer class="footer">
-    <span>2five — standalone 2.5D collision/physics engine for Bevy</span>
-    <span data-i18n="footerNote">Одна страница, без внешних зависимостей. Перевод переключается на лету.</span>
+      <section id="faq">
+        <h2><span>7</span> <span data-i18n="hFaq">Частые вопросы</span></h2>
+        <details>
+          <summary data-i18n="faq1Q">Почему меч не бьёт врага на другом слое?</summary>
+          <p data-i18n-html="faq1A">Проверь <code>layers</code> меча. Если меч существует только на слое 0, а враг на слое 1, общих слоёв нет. Нужно добавить 1 в <code>layers</code> и в <code>mask</code> меча.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq2Q">Почему два объекта на одном слое не сталкиваются?</summary>
+          <p data-i18n-html="faq2A">Либо их вертикальные интервалы не перекрываются <code>[foot_y, foot_y + height]</code>, либо одна из масок не содержит общий слой.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq3Q">Почему персонаж не падает?</summary>
+          <p data-i18n="faq3A">Потому что библиотека сама не падает. Игра должна спросить у HeightField, есть ли опора под ногами, и если нет — применить гравитацию и решить, когда приземлиться.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq4Q">Слой и высота — это одно и то же?</summary>
+          <p data-i18n="faq4A">Нет. Слой — это метка для фильтрации столкновений. Высота — число в метрах. На одном слое может быть лестница с разными высотами, а на разных слоях — поверхности на одной высоте.</p>
+        </details>
+        <details>
+          <summary data-i18n="faq5Q">Где задаются числа вроде step_up и gravity?</summary>
+          <p data-i18n="faq5A">В игре. В библиотеке нет значений по умолчанию для геймплея: игра передаёт свои числа в функции smoothing_step, gravity_integrate и в свои правила переключения слоёв.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <span>2five</span>
+    <span data-i18n="footerText">Одностраничное объяснение. Перевод переключается без перезагрузки.</span>
   </footer>
 
+  <script src="js/i18n-ru.js"></script>
+  <script src="js/i18n-en.js"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/layer-demo.js"></script>
-  <script src="js/iso-demo.js"></script>
-  <script src="js/swept-demo.js"></script>
+  <script src="js/layers-demo.js"></script>
   <script src="js/height-demo.js"></script>
   <script src="js/main.js"></script>
 </body>

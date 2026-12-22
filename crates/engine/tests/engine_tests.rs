@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 use collision::{LayerFilter, LayerId};
 use engine::{
-    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, MoveIntent, PhysicsBody,
-    SpawnBody, SpawnPrism, StableId, TeleportBody, TransitionLayer,
+    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody, SpawnBody,
+    SpawnPrism, StableId, TeleportBody, TransitionLayer,
 };
 use glam::Vec2;
-use height::{add_stairs_transition, HeightField, HeightLayer, VerticalInterval};
+use height::{HeightField, HeightLayer, VerticalInterval};
 
 fn new_app() -> App {
     let mut app = App::new();
@@ -128,23 +128,11 @@ fn overlapping_bodies_on_different_layers_never_separate() {
 }
 
 #[test]
-fn stairs_command_and_teleport_transition_layers() {
+fn layer_transition_and_teleport_commands_update_layer_and_masks() {
     let mut app = new_app();
     let mut field = HeightField::new();
     field.add_layer(HeightLayer::new(LayerId::new(0), 0.0));
     field.add_layer(HeightLayer::new(LayerId::new(1), 2.0));
-    add_stairs_transition(
-        &mut field,
-        LayerId::new(0),
-        LayerId::new(1),
-        Vec2::new(0.0, 0.0),
-        Vec2::new(5.0, 0.0),
-        2.0,
-        0.0,
-        2.0,
-        5,
-        10,
-    );
     app.world_mut().resource_mut::<HeightMap>().0 = field;
     app.world_mut().write_message(SpawnBody::kinematic(
         Vec2::new(-0.5, 0.0),
@@ -153,59 +141,34 @@ fn stairs_command_and_teleport_transition_layers() {
         LayerId::new(0),
     ));
     step(&mut app, 1);
-    {
-        let world = app.world_mut();
-        let mut query = world.query::<(&StableId, &mut MoveIntent)>();
-        let (_, mut intent) = query
-            .iter_mut(world)
-            .find(|(stable, _)| stable.0 == 1)
-            .expect("player intent exists");
-        intent.direction = Vec2::X;
-        intent.speed = 5.0;
-    }
-    let mut moved = false;
-    for _ in 0..240 {
-        step(&mut app, 1);
-        let body = body_by_id(&mut app, 1);
-        if body.layer == LayerId::new(1) && body.foot_y > 1.5 {
-            moved = true;
-            break;
-        }
-    }
-    assert!(moved, "body climbed stairs and transitioned to layer 1");
 
-    {
-        let world = app.world_mut();
-        let mut query = world.query::<(&StableId, &mut MoveIntent)>();
-        let (_, mut intent) = query
-            .iter_mut(world)
-            .find(|(stable, _)| stable.0 == 1)
-            .expect("player intent exists");
-        intent.direction = Vec2::ZERO;
-        intent.speed = 0.0;
-    }
-
-    // Teleport helper and explicit layer transition work through messages.
-    app.world_mut().write_message(TeleportBody {
-        body: BodyRef::StableId(1),
-        position: Vec2::new(6.0, 0.0),
-        foot_y: Some(2.0),
-        clear_velocity: true,
-    });
-    step(&mut app, 1);
-    let teleported = body_by_id(&mut app, 1);
-    assert!((teleported.position.x - 6.0).abs() < 1.0e-5);
+    // Explicit transition command changes the active layer and default mask.
     app.world_mut().write_message(TransitionLayer {
         body: BodyRef::StableId(1),
-        target_layer: LayerId::new(0),
-        position: Some(Vec2::new(-1.0, 0.0)),
-        foot_y: Some(0.0),
+        target_layer: LayerId::new(1),
+        position: Some(Vec2::new(3.0, 0.0)),
+        foot_y: None,
         clear_velocity: true,
     });
     step(&mut app, 1);
     let body = body_by_id(&mut app, 1);
-    assert_eq!(body.layer, LayerId::new(0));
-    assert!((body.foot_y).abs() < 1.0e-5);
+    assert_eq!(body.layer, LayerId::new(1));
+    assert_eq!(body.layers, LayerId::new(1).bit());
+    assert_eq!(body.mask, LayerId::new(1).bit());
+    assert!((body.foot_y - 2.0).abs() < 1.0e-5);
+
+    // Teleport changes XZ / foot height without changing the layer.
+    app.world_mut().write_message(TeleportBody {
+        body: BodyRef::StableId(1),
+        position: Vec2::new(6.0, 0.0),
+        foot_y: Some(2.5),
+        clear_velocity: true,
+    });
+    step(&mut app, 1);
+    let teleported = body_by_id(&mut app, 1);
+    assert_eq!(teleported.layer, LayerId::new(1));
+    assert!((teleported.position.x - 6.0).abs() < 1.0e-5);
+    assert!((teleported.foot_y - 2.5).abs() < 1.0e-5);
 }
 
 #[test]

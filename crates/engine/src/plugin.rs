@@ -1,6 +1,6 @@
 //! Bevy plugin wiring commands and fixed-timestep physics systems.
 
-use crate::resources::{EngineStats, HeightMap, HeightSettings, NextStableId, PhysicsSettings};
+use crate::resources::{EngineStats, HeightMap, NextStableId, PhysicsSettings};
 use bevy::prelude::*;
 use std::time::Duration;
 
@@ -11,7 +11,6 @@ pub enum PhysicsSet {
     Input,
     Movement,
     Overlap,
-    Height,
     Finalize,
 }
 
@@ -42,7 +41,6 @@ impl Plugin for EnginePlugin {
             timestep,
         )));
         app.init_resource::<HeightMap>();
-        app.init_resource::<HeightSettings>();
         app.init_resource::<PhysicsSettings>();
         app.init_resource::<EngineStats>();
         app.insert_resource(NextStableId::new());
@@ -61,7 +59,6 @@ impl Plugin for EnginePlugin {
                 PhysicsSet::Input,
                 PhysicsSet::Movement,
                 PhysicsSet::Overlap,
-                PhysicsSet::Height,
                 PhysicsSet::Finalize,
             )
                 .chain(),
@@ -91,10 +88,6 @@ impl Plugin for EnginePlugin {
         app.add_systems(
             FixedUpdate,
             crate::systems::resolve_overlaps.in_set(PhysicsSet::Overlap),
-        );
-        app.add_systems(
-            FixedUpdate,
-            crate::systems::update_heights.in_set(PhysicsSet::Height),
         );
         app.add_systems(
             FixedUpdate,

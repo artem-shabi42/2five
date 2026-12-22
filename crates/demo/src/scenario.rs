@@ -1,11 +1,9 @@
 //! Demo scenario: a 2.5D top-down arena with stairs, crates and two layers.
 
-use collision::{LayerId, LayerMask, Rect};
+use collision::{LayerId, LayerMask};
 use engine::{SpawnBody, SpawnPrism};
 use glam::Vec2;
-use height::{
-    add_stairs_transition, AreaShape, HeightArea, HeightField, HeightLayer, VerticalInterval,
-};
+use height::{add_flat, add_stairs, HeightField, HeightLayer, VerticalInterval};
 use serde::{Deserialize, Serialize};
 
 pub const PLAYER_ID: u64 = 1;
@@ -51,12 +49,11 @@ pub fn build_field() -> HeightField {
     field.add_layer(HeightLayer::new(layer_ground(), 0.0));
     field.add_layer(HeightLayer::new(layer_upper(), 2.0));
 
-    // Visible staircase from layer 0 to layer 1 along +X. Each step rises
-    // 0.4 m, which is below the default 0.5 m step-up threshold.
-    add_stairs_transition(
+    // Visible staircase geometry on both layers. The game decides when the
+    // player switches layers, the library only describes surfaces.
+    add_stairs(
         &mut field,
         layer_ground(),
-        layer_upper(),
         Vec2::new(-2.0, 0.0),
         Vec2::new(2.0, 0.0),
         2.0,
@@ -65,32 +62,50 @@ pub fn build_field() -> HeightField {
         5,
         10,
     );
+    add_stairs(
+        &mut field,
+        layer_upper(),
+        Vec2::new(-2.0, 0.0),
+        Vec2::new(2.0, 0.0),
+        2.0,
+        0.0,
+        2.0,
+        5,
+        20,
+    );
 
     // Raised landing surface on layer 1 above the layer 0 ground footprint.
-    field.add_area(HeightArea::flat(
-        AreaShape::Rect(Rect::new(Vec2::new(4.5, 0.0), Vec2::new(2.5, 2.8))),
+    add_flat(
+        &mut field,
         layer_upper(),
+        Vec2::new(4.5, 0.0),
+        Vec2::new(2.5, 2.8),
         2.0,
         1,
-    ));
-
-    // Matching staircase traversal on layer 1 so the player can walk back
-    // down automatically. The bottom step explicitly transitions to layer 0.
-    for i in 0..5 {
-        let x = -2.0 + (i as f32 + 0.5) * 0.8;
-        let height = (i + 1) as f32 * 0.4;
-        let mut area = HeightArea::flat(
-            AreaShape::Rect(Rect::new(Vec2::new(x, 0.0), Vec2::new(0.4, 1.0))),
-            layer_upper(),
-            height,
-            20,
-        );
-        if i == 0 {
-            area = area.with_transition(layer_ground());
-        }
-        field.add_area(area);
-    }
+    );
     field
+}
+
+/// Demo game rule for layer switching on the staircase.
+///
+/// The engine/height crates do not know about this rule: it lives in the game.
+pub fn layer_transition_for(
+    layer: LayerId,
+    position: Vec2,
+    surface_height: f32,
+) -> Option<LayerId> {
+    let on_stairs =
+        position.x >= -2.0 && position.x <= 2.0 && position.y >= -1.0 && position.y <= 1.0;
+    if !on_stairs {
+        return None;
+    }
+    if layer == layer_ground() && surface_height >= 2.0 - 0.01 {
+        Some(layer_upper())
+    } else if layer == layer_upper() && surface_height <= 0.4 + 0.01 {
+        Some(layer_ground())
+    } else {
+        None
+    }
 }
 
 pub fn body_requests() -> Vec<SpawnBody> {
@@ -117,6 +132,9 @@ pub fn body_requests() -> Vec<SpawnBody> {
         SpawnBody::dynamic(Vec2::new(3.0, -2.0), 0.45, 1.5, 1.0, layer_upper())
             .with_foot_y(2.0)
             .with_mask(LayerMask::from_layer(layer_upper())),
+        // Falling test body: starts in the air; the demo policy decides it is
+        // a fall and applies gravity until it lands.
+        SpawnBody::dynamic(Vec2::new(-6.0, -3.5), 0.45, 1.5, 1.0, layer_ground()).with_foot_y(4.0),
     ]
 }
 

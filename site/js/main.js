@@ -6,10 +6,7 @@
     btn.addEventListener("click", () => tf.setLang(btn.dataset.lang));
   });
 
-  if (tf.initLayerDemo) tf.initLayerDemo();
-  if (tf.initIsoDemo) tf.initIsoDemo();
-  if (tf.initSweptDemo) tf.initSweptDemo();
+  if (tf.initLayersDemo) tf.initLayersDemo();
   if (tf.initHeightDemo) tf.initHeightDemo();
-
   tf.setLang(tf.getLang());
 })();

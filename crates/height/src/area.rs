@@ -77,15 +77,16 @@ impl HeightKind {
     }
 }
 
-/// A height surface with a footprint, layer, priority and optional layer
-/// transition when its top is reached.
+/// A height surface with a footprint, layer and priority.
+///
+/// The height crate only describes geometry. Rules such as "climb", "fall" or
+/// "switch layer" belong to the game using these queries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeightArea {
     pub shape: AreaShape,
     pub layer: LayerId,
     pub kind: HeightKind,
     pub priority: i32,
-    pub transition_to: Option<LayerId>,
 }
 
 impl HeightArea {
@@ -95,7 +96,6 @@ impl HeightArea {
             layer,
             kind: HeightKind::Flat { height },
             priority,
-            transition_to: None,
         }
     }
 
@@ -119,18 +119,7 @@ impl HeightArea {
                 end_height,
             },
             priority,
-            transition_to: None,
         }
-    }
-
-    pub fn with_priority(mut self, priority: i32) -> Self {
-        self.priority = priority;
-        self
-    }
-
-    pub fn with_transition(mut self, target: LayerId) -> Self {
-        self.transition_to = Some(target);
-        self
     }
 
     pub fn contains(&self, point: Vec2) -> bool {

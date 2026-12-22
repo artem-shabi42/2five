@@ -1,16 +1,12 @@
 //! Engine resources.
 
 use bevy::prelude::Resource;
-use height::{HeightConfig, HeightField};
+use height::HeightField;
 
 /// Wrapper around the pure height field so the engine can store it as a Bevy
-/// resource.
+/// resource. Gameplay rules (climbing, falling, transitions) live in the game.
 #[derive(Resource, Clone, Debug, Default)]
 pub struct HeightMap(pub HeightField);
-
-/// Vertical tuning resource.
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
-pub struct HeightSettings(pub HeightConfig);
 
 /// Global physics tuning and defensive timestep clamp.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -38,8 +34,6 @@ pub struct EngineStats {
     pub prism_count: usize,
     pub last_collision_count: usize,
     pub last_explosion_hits: usize,
-    pub last_layer_transitions: usize,
-    pub last_step_blocks: usize,
 }
 
 /// Monotonic id counter for deterministic spawns.

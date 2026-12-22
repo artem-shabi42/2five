@@ -1,5 +1,6 @@
 //! Headless smoke run for the demo scenario.
 
+use crate::height_policy::{DemoHeightRules, DemoStats};
 use crate::scenario;
 use bevy::app::AppExit;
 use bevy::prelude::*;
@@ -86,7 +87,15 @@ fn build_smoke_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugins(EnginePlugin::default());
+    app.init_resource::<DemoHeightRules>();
+    app.init_resource::<DemoStats>();
     app.add_systems(FixedUpdate, smoke_script.before(PhysicsSet::Commands));
+    app.add_systems(
+        FixedUpdate,
+        crate::height_policy::demo_height_system
+            .after(PhysicsSet::Overlap)
+            .before(PhysicsSet::Finalize),
+    );
     app.finish();
     app.cleanup();
     let world = app.world_mut();
@@ -102,6 +111,7 @@ fn build_smoke_app() -> App {
 
 fn validate(app: &mut App) -> Result<(), String> {
     let stats = app.world().resource::<EngineStats>().clone();
+    let demo_stats = *app.world().resource::<DemoStats>();
     if stats.fixed_ticks != TOTAL_TICKS as u64 {
         return Err(format!(
             "expected {TOTAL_TICKS} ticks, got {}",
@@ -122,11 +132,14 @@ fn validate(app: &mut App) -> Result<(), String> {
             player.position
         ));
     }
-    if stats.last_layer_transitions < 2 {
+    if demo_stats.layer_transitions < 2 {
         return Err(format!(
             "expected climb + descend layer transitions, got {}",
-            stats.last_layer_transitions
+            demo_stats.layer_transitions
         ));
+    }
+    if demo_stats.landings < 1 {
+        return Err("falling test body did not land".into());
     }
 
     let enemy_a = body_by_id(world, 2);

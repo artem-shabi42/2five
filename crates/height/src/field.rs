@@ -1,7 +1,7 @@
-//! Height field: layers, areas and priority-based surface sampling.
+//! Height field: layers, areas and support queries.
 
-use crate::area::{HeightArea, HeightKind};
-use collision::LayerId;
+use crate::area::HeightArea;
+use collision::{LayerId, LayerMask};
 use glam::Vec2;
 
 /// A named height layer with a default ground height.
@@ -24,9 +24,18 @@ pub struct HeightSample {
     pub height: f32,
     pub priority: i32,
     pub area_index: usize,
-    pub top_height: f32,
-    pub kind: HeightKind,
-    pub transition_to: Option<LayerId>,
+}
+
+/// A surface found under a point by a support query.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Support {
+    pub layer: LayerId,
+    pub height: f32,
+    /// Vertical distance from the query origin down to the surface.
+    pub distance: f32,
+    pub priority: i32,
+    /// `None` when the support is the layer's base height.
+    pub area_index: Option<usize>,
 }
 
 /// Collection of height layers and areas.
@@ -72,8 +81,6 @@ impl HeightField {
     }
 
     /// Sample the highest-priority area containing `position` on `layer`.
-    ///
-    /// Ties preserve insertion order so sampling is deterministic.
     pub fn sample(&self, layer: LayerId, position: Vec2) -> Option<HeightSample> {
         let mut best: Option<HeightSample> = None;
         for (index, area) in self.areas.iter().enumerate() {
@@ -83,16 +90,12 @@ impl HeightField {
             let Some(height) = area.height_at(position) else {
                 continue;
             };
-            let better = best.is_none_or(|b| area.priority > b.priority);
-            if better {
+            if best.is_none_or(|b| area.priority > b.priority) {
                 best = Some(HeightSample {
                     layer,
                     height,
                     priority: area.priority,
                     area_index: index,
-                    top_height: area.top_height(),
-                    kind: area.kind,
-                    transition_to: area.transition_to,
                 });
             }
         }
@@ -108,5 +111,53 @@ impl HeightField {
     pub fn area_at(&self, layer: LayerId, position: Vec2) -> Option<&HeightArea> {
         let sample = self.sample(layer, position)?;
         self.areas.get(sample.area_index)
+    }
+
+    /// Find the highest surface at or below `origin_y` on any layer in
+    /// `layers`, within `max_distance` downward.
+    ///
+    /// The game decides the search mask, origin and maximum drop. The library
+    /// only reports geometry.
+    pub fn support_below(
+        &self,
+        layers: LayerMask,
+        position: Vec2,
+        origin_y: f32,
+        max_distance: f32,
+    ) -> Option<Support> {
+        let mut best: Option<Support> = None;
+        let mut bits = layers.bits();
+        while bits != 0 {
+            let index = bits.trailing_zeros();
+            bits &= bits - 1;
+            let layer = LayerId(index);
+            let sample = self.sample(layer, position);
+            let height = sample
+                .map(|s| s.height)
+                .unwrap_or_else(|| self.base_height(layer));
+            let distance = origin_y - height;
+            if distance < -1.0e-4 || distance > max_distance + 1.0e-4 {
+                continue;
+            }
+            let candidate = Support {
+                layer,
+                height,
+                distance,
+                priority: sample.map_or(0, |s| s.priority),
+                area_index: sample.map(|s| s.area_index),
+            };
+            let better = match best {
+                None => true,
+                Some(current) => {
+                    candidate.height > current.height + 1.0e-5
+                        || ((candidate.height - current.height).abs() <= 1.0e-5
+                            && candidate.layer < current.layer)
+                }
+            };
+            if better {
+                best = Some(candidate);
+            }
+        }
+        best
     }
 }

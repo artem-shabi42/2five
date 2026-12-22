@@ -1,12 +1,13 @@
 //! Bevy 2.5D top-down demo application for the 2five engine.
 
+mod height_policy;
 mod input;
 mod scenario;
 mod smoke;
 mod visuals;
 
 use bevy::prelude::*;
-use engine::{EnginePlugin, HeightMap, SpawnBody, SpawnPrism};
+use engine::{EnginePlugin, HeightMap, PhysicsSet, SpawnBody, SpawnPrism};
 
 fn main() -> AppExit {
     if std::env::args().any(|arg| arg == "--smoke") {
@@ -22,6 +23,8 @@ fn main() -> AppExit {
             ..default()
         }))
         .add_plugins(EnginePlugin::default())
+        .init_resource::<height_policy::DemoHeightRules>()
+        .init_resource::<height_policy::DemoStats>()
         .add_systems(Startup, (setup_scenario, visuals::spawn_scene))
         .add_systems(
             Update,
@@ -31,6 +34,12 @@ fn main() -> AppExit {
                 visuals::attach_body_visuals,
                 visuals::sync_body_visuals,
             ),
+        )
+        .add_systems(
+            FixedUpdate,
+            height_policy::demo_height_system
+                .after(PhysicsSet::Overlap)
+                .before(PhysicsSet::Finalize),
         )
         .run()
 }

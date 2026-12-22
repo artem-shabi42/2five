@@ -238,5 +238,22 @@ pub fn prism_requests() -> Vec<SpawnPrism> {
         VerticalInterval::new(2.0, 2.9),
         upper,
     ));
+
+    // Solid stair steps: block walking into tall step sides/ends, while the
+    // game's step_up allowance lets a grounded character climb low risers.
+    let stair_layers = LayerMask::from_layer(ground).union(LayerMask::from_layer(upper));
+    for i in 0..5 {
+        let height = (i + 1) as f32 * 0.4;
+        let x = -2.0 + (i as f32 + 0.5) * 0.8;
+        prisms.push(
+            SpawnPrism::from_rect(
+                Vec2::new(x, 0.0),
+                Vec2::new(0.4, 1.0),
+                VerticalInterval::new(0.0, height),
+                ground,
+            )
+            .with_layers(stair_layers),
+        );
+    }
     prisms
 }

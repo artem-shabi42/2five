@@ -117,20 +117,6 @@ pub fn spawn_scene(
             Vec3::new(x, 0.875, z),
         );
     }
-
-    // Visible five-step staircase from layer 0 (x = -2) to layer 1 (x = 2).
-    let stair_mat = material(&mut materials, Color::srgb(0.76, 0.59, 0.24), 0.72, 0.02);
-    for i in 0..5 {
-        let height = (i + 1) as f32 * 0.4;
-        let x = -2.0 + (i as f32 + 0.5) * 0.8;
-        spawn_cuboid(
-            &mut commands,
-            &mut meshes,
-            stair_mat.clone(),
-            Vec3::new(0.8, height, 2.0),
-            Vec3::new(x, height * 0.5, 0.0),
-        );
-    }
 }
 
 /// Create 3D block visuals for static prisms spawned by engine commands.
@@ -148,9 +134,13 @@ pub fn spawn_prism_visuals(
             height,
             prism.footprint.half_extents.y * 2.0,
         );
-        let color = if prism.filter.layers.contains(LayerId::new(UPPER)) {
+        let on_ground = prism.filter.layers.contains(LayerId::new(GROUND));
+        let on_upper = prism.filter.layers.contains(LayerId::new(UPPER));
+        let color = if on_ground && on_upper {
+            Color::srgb(0.76, 0.59, 0.24)
+        } else if on_upper {
             Color::srgb(0.43, 0.3, 0.72)
-        } else if prism.filter.layers.contains(LayerId::new(GROUND)) && prism.interval.max_y < 1.7 {
+        } else if on_ground && prism.interval.max_y < 1.7 {
             Color::srgb(0.62, 0.38, 0.18)
         } else {
             Color::srgb(0.33, 0.39, 0.43)

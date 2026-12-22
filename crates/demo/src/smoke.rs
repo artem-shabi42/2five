@@ -7,7 +7,7 @@ use bevy::prelude::*;
 use collision::{LayerId, LayerMask};
 use engine::{
     ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody, PhysicsSet,
-    StableId,
+    PhysicsSettings, StableId,
 };
 use glam::Vec2;
 use height::VerticalInterval;
@@ -87,6 +87,10 @@ fn build_smoke_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugins(EnginePlugin::default());
+    app.insert_resource(PhysicsSettings {
+        step_up: DemoHeightRules::default().step_up,
+        ..default()
+    });
     app.init_resource::<DemoHeightRules>();
     app.init_resource::<DemoStats>();
     app.add_systems(FixedUpdate, smoke_script.before(PhysicsSet::Commands));

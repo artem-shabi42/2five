@@ -69,7 +69,7 @@ window.TwoFiveDicts.en = {
   heightPolicyText: "The game decides what counts as a step, what counts as a fall, how fast to smooth height and when to switch layers. In the demo this lives in height_policy.rs:",
   heightFallText: "A fall ends where the game decides: for example, when the new height goes below the surface on the current layer. HeightArea no longer has a built-in “transition_to layer 1”; if the game wants to switch layers at the top of stairs, it checks that condition itself and changes the body's layer.",
   demoHeightTitle: "See it in action",
-  demoHeightHelp: "Move the slider along X. Demo rules: step up to 0.5 m, smoothing 12/s, gravity 20 m/s². At the top of the stairs the game switches layer 0 → 1, at the bottom it switches back.",
+  demoHeightHelp: "Move the slider along X. Demo rules: step up to 0.5 m, smoothing 20/s, gravity 20 m/s². At the top of the stairs the game switches layer 0 → 1, at the bottom it switches back.",
   heightAuto: "Walk automatically",
   heightPause: "Stop",
   heightX: "X position",

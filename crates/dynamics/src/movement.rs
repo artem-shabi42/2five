@@ -25,19 +25,38 @@ pub struct MoveResult {
     pub hits: Vec<MoveHit>,
 }
 
-/// Push a circle out of any static prisms it already overlaps.
-pub fn depenetrate_circle_from_static(
+fn prism_blocks(
+    prism: &StaticPrism,
+    filter: LayerFilter,
+    interval: VerticalInterval,
+    step_up: f32,
+) -> bool {
+    if !prism.collides_with(filter, interval) {
+        return false;
+    }
+    if step_up > 0.0
+        && prism.interval.min_y <= interval.min_y + 1.0e-4
+        && prism.interval.max_y - interval.min_y <= step_up + 1.0e-4
+    {
+        // Low obstacle top is within the game's step-up allowance.
+        return false;
+    }
+    true
+}
+
+fn depenetrate_circle_from_static_with_step_up(
     position: &mut Vec2,
     radius: f32,
     filter: LayerFilter,
     interval: VerticalInterval,
     prisms: &[StaticPrism],
+    step_up: f32,
 ) -> usize {
     let mut count = 0;
     for _ in 0..2 {
         let mut any = false;
         for prism in prisms {
-            if !prism.collides_with(filter, interval) {
+            if !prism_blocks(prism, filter, interval, step_up) {
                 continue;
             }
             let Some(contact) = circle_obb_contact(*position, radius, &prism.footprint) else {
@@ -54,6 +73,17 @@ pub fn depenetrate_circle_from_static(
     count
 }
 
+/// Push a circle out of any static prisms it already overlaps.
+pub fn depenetrate_circle_from_static(
+    position: &mut Vec2,
+    radius: f32,
+    filter: LayerFilter,
+    interval: VerticalInterval,
+    prisms: &[StaticPrism],
+) -> usize {
+    depenetrate_circle_from_static_with_step_up(position, radius, filter, interval, prisms, 0.0)
+}
+
 /// Sweep a circle along `velocity * dt` against static prisms and slide along
 /// contacted surfaces. Layer filtering happens before every sweep.
 pub fn move_circle_sliding(
@@ -65,9 +95,32 @@ pub fn move_circle_sliding(
     interval: VerticalInterval,
     prisms: &[StaticPrism],
 ) -> MoveResult {
+    move_circle_sliding_with_step_up(start, radius, velocity, dt, filter, interval, prisms, 0.0)
+}
+
+/// Swept sliding movement with a game-provided step-up allowance. Static
+/// prisms whose top is no higher than `interval.min_y + step_up` do not block.
+#[allow(clippy::too_many_arguments)]
+pub fn move_circle_sliding_with_step_up(
+    start: Vec2,
+    radius: f32,
+    velocity: Vec2,
+    dt: f32,
+    filter: LayerFilter,
+    interval: VerticalInterval,
+    prisms: &[StaticPrism],
+    step_up: f32,
+) -> MoveResult {
     let dt = dt.clamp(0.0, 0.1);
     let mut position = start;
-    depenetrate_circle_from_static(&mut position, radius, filter, interval, prisms);
+    depenetrate_circle_from_static_with_step_up(
+        &mut position,
+        radius,
+        filter,
+        interval,
+        prisms,
+        step_up,
+    );
     let mut velocity = velocity;
     let mut remaining = velocity * dt;
     let mut hits = Vec::new();
@@ -78,7 +131,7 @@ pub fn move_circle_sliding(
         }
         let mut earliest: Option<(f32, PrismId, collision::SweepHit, &StaticPrism)> = None;
         for prism in prisms {
-            if !prism.collides_with(filter, interval) {
+            if !prism_blocks(prism, filter, interval, step_up) {
                 continue;
             }
             let Some(hit) = sweep_circle_vs_obb(position, radius, remaining, &prism.footprint)
@@ -142,8 +195,18 @@ pub fn step_dynamic_against_static(
     dt: f32,
     prisms: &[StaticPrism],
 ) -> Vec<MoveHit> {
+    step_dynamic_against_static_with_step_up(body, dt, prisms, 0.0)
+}
+
+/// Advance one body using a game-provided step-up allowance.
+pub fn step_dynamic_against_static_with_step_up(
+    body: &mut DynamicBody,
+    dt: f32,
+    prisms: &[StaticPrism],
+    step_up: f32,
+) -> Vec<MoveHit> {
     let dt = dt.clamp(0.0, 0.1);
-    let result = move_circle_sliding(
+    let result = move_circle_sliding_with_step_up(
         body.position,
         body.radius,
         body.velocity,
@@ -151,6 +214,7 @@ pub fn step_dynamic_against_static(
         body.filter,
         body.interval,
         prisms,
+        step_up,
     );
     body.position = result.position;
     body.velocity = result.velocity;

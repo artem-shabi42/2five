@@ -30,7 +30,7 @@ impl Default for DemoHeightRules {
         Self {
             step_up: 0.5,
             step_down: 0.5,
-            smoothing_rate: 12.0,
+            smoothing_rate: 20.0,
             gravity: 20.0,
             fall_probe_distance: 64.0,
         }

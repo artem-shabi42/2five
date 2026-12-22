@@ -7,7 +7,7 @@ mod smoke;
 mod visuals;
 
 use bevy::prelude::*;
-use engine::{EnginePlugin, HeightMap, PhysicsSet, SpawnBody, SpawnPrism};
+use engine::{EnginePlugin, HeightMap, PhysicsSet, PhysicsSettings, SpawnBody, SpawnPrism};
 
 fn main() -> AppExit {
     if std::env::args().any(|arg| arg == "--smoke") {
@@ -23,6 +23,10 @@ fn main() -> AppExit {
             ..default()
         }))
         .add_plugins(EnginePlugin::default())
+        .insert_resource(PhysicsSettings {
+            step_up: height_policy::DemoHeightRules::default().step_up,
+            ..default()
+        })
         .init_resource::<height_policy::DemoHeightRules>()
         .init_resource::<height_policy::DemoStats>()
         .add_systems(Startup, (setup_scenario, visuals::spawn_scene))

@@ -24,8 +24,13 @@ pub fn move_bodies(
     let entries = gather_bodies(&mut query);
     let mut simulated = to_dynamic_bodies(&entries);
     let mut hit_count = 0;
-    for body in &mut simulated {
-        let hits = dynamics::step_dynamic_against_static(body, dt, &prisms);
+    for (entry, body) in entries.iter().zip(simulated.iter_mut()) {
+        let step_up = if entry.body.grounded {
+            settings.step_up.max(0.0)
+        } else {
+            0.0
+        };
+        let hits = dynamics::step_dynamic_against_static_with_step_up(body, dt, &prisms, step_up);
         if !hits.is_empty() {
             hit_count += hits.len();
             debug!(

@@ -10,6 +10,6 @@ pub use explosion::{
     Falloff,
 };
 pub use movement::{
-    depenetrate_circle_from_static, move_circle_sliding, step_dynamic_against_static, MoveHit,
-    MoveResult,
+    depenetrate_circle_from_static, move_circle_sliding, move_circle_sliding_with_step_up,
+    step_dynamic_against_static, step_dynamic_against_static_with_step_up, MoveHit, MoveResult,
 };

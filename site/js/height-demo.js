@@ -2,7 +2,7 @@
   // Demo game rules. The library itself has no such defaults.
   const STEP_UP = 0.5;
   const STEP_DOWN = 0.5;
-  const RATE = 12.0;
+  const RATE = 20.0;
   const GRAVITY = 20.0;
   const AUTO_SPEED = 1.9;
 

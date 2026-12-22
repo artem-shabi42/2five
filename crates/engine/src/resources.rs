@@ -14,6 +14,8 @@ pub struct PhysicsSettings {
     pub max_timestep: f32,
     pub collision_iterations: u32,
     pub restitution: f32,
+    /// Game-defined step-up allowance in metres. Zero means no stepping up.
+    pub step_up: f32,
 }
 
 impl Default for PhysicsSettings {
@@ -22,6 +24,7 @@ impl Default for PhysicsSettings {
             max_timestep: 1.0 / 20.0,
             collision_iterations: 4,
             restitution: dynamics::DEFAULT_RESTITUTION,
+            step_up: 0.0,
         }
     }
 }

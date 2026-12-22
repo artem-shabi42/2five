@@ -59,3 +59,13 @@ just build        # cargo build --workspace
 just run          # cargo run -p demo
 just smoke        # cargo run -p demo -- --smoke
 ```
+
+## Interactive site
+
+`site/index.html` is a self-contained explanation page with live RU/EN switching,
+interactive layer/mask playground, swept collision comparison, height-field stairs
+demo and a 2.5D explosion visualization. Open it directly or serve the folder:
+
+```sh
+python3 -m http.server -d site 8000
+```

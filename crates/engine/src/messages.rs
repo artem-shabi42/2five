@@ -24,6 +24,7 @@ pub struct SpawnBody {
     pub damping: f32,
     pub kinematic: bool,
     pub layer: LayerId,
+    pub layers: Option<LayerMask>,
     pub mask: Option<LayerMask>,
     pub move_intent: Option<MoveIntent>,
 }
@@ -42,6 +43,7 @@ impl SpawnBody {
             damping: 0.0,
             kinematic: false,
             layer,
+            layers: None,
             mask: None,
             move_intent: None,
         }
@@ -58,6 +60,7 @@ impl SpawnBody {
             damping: 0.0,
             kinematic: true,
             layer,
+            layers: None,
             mask: None,
             move_intent: Some(MoveIntent::default()),
         }
@@ -82,6 +85,12 @@ impl SpawnBody {
         self.mask = Some(mask);
         self
     }
+
+    /// Set a multi-layer collider membership mask.
+    pub fn with_layers(mut self, layers: LayerMask) -> Self {
+        self.layers = Some(layers);
+        self
+    }
 }
 
 /// Queue spawning a static prism.
@@ -90,6 +99,7 @@ pub struct SpawnPrism {
     pub footprint: Obb,
     pub interval: VerticalInterval,
     pub layer: LayerId,
+    pub layers: Option<LayerMask>,
     pub mask: Option<LayerMask>,
 }
 
@@ -104,6 +114,7 @@ impl SpawnPrism {
             footprint: Obb::new(center, half_extents, 0.0),
             interval,
             layer,
+            layers: None,
             mask: None,
         }
     }
@@ -113,12 +124,19 @@ impl SpawnPrism {
             footprint,
             interval,
             layer,
+            layers: None,
             mask: None,
         }
     }
 
     pub fn with_mask(mut self, mask: LayerMask) -> Self {
         self.mask = Some(mask);
+        self
+    }
+
+    /// Set a multi-layer collider membership mask.
+    pub fn with_layers(mut self, layers: LayerMask) -> Self {
+        self.layers = Some(layers);
         self
     }
 }
@@ -156,6 +174,7 @@ pub struct Explode {
     pub radius: f32,
     pub strength: f32,
     pub layer: LayerId,
+    pub layers: Option<LayerMask>,
     pub mask: Option<LayerMask>,
     pub vertical: VerticalInterval,
 }
@@ -173,8 +192,35 @@ impl Explode {
             radius,
             strength,
             layer,
+            layers: None,
             mask: None,
             vertical,
         }
+    }
+
+    /// Explosion query covering several layers at once.
+    pub fn multi_layer(
+        center: Vec2,
+        radius: f32,
+        strength: f32,
+        layers: LayerMask,
+        vertical: VerticalInterval,
+    ) -> Self {
+        Self {
+            center,
+            radius,
+            strength,
+            layer: layers.first_layer(),
+            layers: Some(layers),
+            mask: None,
+            vertical,
+        }
+    }
+
+    /// Set multi-layer membership/mask; the default mask matches these layers.
+    pub fn with_layers(mut self, layers: LayerMask) -> Self {
+        self.layer = layers.first_layer();
+        self.layers = Some(layers);
+        self
     }
 }

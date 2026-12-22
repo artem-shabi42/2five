@@ -1,4 +1,7 @@
 //! Deterministic spatial-hash broad phase partitioned by height layer.
+//!
+//! Multi-layer objects are inserted into every layer bucket they belong to,
+//! while interaction is still validated by `LayerFilter::interacts`.
 
 use crate::layer::{LayerFilter, LayerId};
 use crate::shapes::Aabb;
@@ -39,38 +42,47 @@ impl SpatialHash {
         self.entries.clear();
     }
 
-    /// Insert an object into the buckets for its own layer.
+    /// Insert an object into the buckets for every layer it belongs to.
     pub fn insert(&mut self, id: usize, filter: LayerFilter, aabb: Aabb) {
         let index = self.entries.len();
         self.entries.push(Entry { id, filter, aabb });
         let (min_x, min_y) = self.cell(Vec2::new(aabb.min.x, aabb.min.y));
         let (max_x, max_y) = self.cell(Vec2::new(aabb.max.x, aabb.max.y));
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                self.buckets
-                    .entry((filter.layer, x, y))
-                    .or_default()
-                    .push(index);
+        let mut layers = filter.layers.bits();
+        while layers != 0 {
+            let layer_index = layers.trailing_zeros();
+            layers &= layers - 1;
+            let layer = LayerId(layer_index);
+            for x in min_x..=max_x {
+                for y in min_y..=max_y {
+                    self.buckets.entry((layer, x, y)).or_default().push(index);
+                }
             }
         }
     }
 
-    /// Query objects on the filter's layer that can interact with it.
-    ///
-    /// Results are returned in deterministic ascending id order.
+    /// Query objects on any of the filter's membership layers that can
+    /// interact with it. Results are returned in deterministic ascending id
+    /// order.
     pub fn query(&self, filter: LayerFilter, aabb: Aabb) -> Vec<usize> {
         let (min_x, min_y) = self.cell(Vec2::new(aabb.min.x, aabb.min.y));
         let (max_x, max_y) = self.cell(Vec2::new(aabb.max.x, aabb.max.y));
         let mut result = Vec::new();
-        for x in min_x..=max_x {
-            for y in min_y..=max_y {
-                let Some(bucket) = self.buckets.get(&(filter.layer, x, y)) else {
-                    continue;
-                };
-                for &entry_index in bucket {
-                    let entry = &self.entries[entry_index];
-                    if entry.filter.interacts(filter) && entry.aabb.overlaps(&aabb) {
-                        result.push(entry.id);
+        let mut layers = filter.layers.bits();
+        while layers != 0 {
+            let layer_index = layers.trailing_zeros();
+            layers &= layers - 1;
+            let layer = LayerId(layer_index);
+            for x in min_x..=max_x {
+                for y in min_y..=max_y {
+                    let Some(bucket) = self.buckets.get(&(layer, x, y)) else {
+                        continue;
+                    };
+                    for &entry_index in bucket {
+                        let entry = &self.entries[entry_index];
+                        if entry.filter.interacts(filter) && entry.aabb.overlaps(&aabb) {
+                            result.push(entry.id);
+                        }
                     }
                 }
             }

@@ -2,7 +2,7 @@
 
 use crate::scenario;
 use bevy::prelude::*;
-use collision::LayerId;
+use collision::{LayerId, LayerMask};
 use engine::{ApplyImpulse, BodyRef, Explode, MoveIntent, PhysicsBody, StableId, TransitionLayer};
 use glam::Vec2;
 use height::VerticalInterval;
@@ -61,6 +61,25 @@ pub fn demo_input(
             "demo explosion requested at {:?} on layer {:?}",
             player.position,
             player.layer
+        );
+    }
+    if keys.just_pressed(KeyCode::KeyQ) {
+        let layers = LayerMask::from_layer(LayerId::new(scenario::GROUND))
+            .union(LayerMask::from_layer(LayerId::new(scenario::UPPER)));
+        explosions.write(
+            Explode::new(
+                player.position,
+                3.0,
+                8.0,
+                player.layer,
+                VerticalInterval::new(0.0, 4.5),
+            )
+            .with_layers(layers),
+        );
+        logging::info!(
+            "demo multi-layer upward strike at {:?} covering layers {}",
+            player.position,
+            layers.bits()
         );
     }
     if keys.just_pressed(KeyCode::KeyR) {

@@ -97,6 +97,11 @@ impl DynamicBody {
     pub fn layer(&self) -> collision::LayerId {
         self.filter.layer
     }
+
+    /// Full membership mask (may span several layers).
+    pub fn layers(&self) -> collision::LayerMask {
+        self.filter.layers
+    }
 }
 
 /// Static solid prism: OBB footprint + vertical interval + layer filter.

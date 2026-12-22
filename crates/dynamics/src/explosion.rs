@@ -1,7 +1,7 @@
 //! Layer-filtered radial impulses and explosions.
 
 use crate::body::{BodyId, DynamicBody};
-use collision::LayerFilter;
+use collision::{LayerFilter, LayerMask};
 use glam::Vec2;
 use height::VerticalInterval;
 use std::collections::HashMap;
@@ -40,6 +40,23 @@ impl Explosion {
             vertical,
             falloff: Falloff::Linear,
         }
+    }
+
+    /// Explosion/radial query that intentionally hits several layers.
+    pub fn multi_layer(
+        center: Vec2,
+        radius: f32,
+        strength: f32,
+        layers: LayerMask,
+        vertical: VerticalInterval,
+    ) -> Self {
+        Self::new(
+            center,
+            radius,
+            strength,
+            LayerFilter::multi(layers),
+            vertical,
+        )
     }
 }
 

@@ -27,8 +27,11 @@ pub fn update_heights(
         let outcome = step_vertical(&heights.0, &mut state, entry.body.position, dt, &settings.0);
         if let Ok((_, _, mut body)) = query.get_mut(entry.entity) {
             body.layer = state.layer;
-            if body.mask == old_layer.bit() && body.mask != state.layer.bit() {
-                body.mask = state.layer.bit();
+            if body.layers == old_layer.bit() {
+                body.layers = state.layer.bit();
+                if body.mask == old_layer.bit() {
+                    body.mask = state.layer.bit();
+                }
             }
             body.foot_y = state.foot_y;
             body.vertical_velocity = state.vertical_velocity;

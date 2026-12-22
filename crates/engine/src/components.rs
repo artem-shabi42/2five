@@ -24,6 +24,7 @@ pub struct PhysicsBody {
     pub damping: f32,
     pub kinematic: bool,
     pub layer: LayerId,
+    pub layers: LayerMask,
     pub mask: LayerMask,
 }
 
@@ -42,6 +43,7 @@ impl PhysicsBody {
             damping: 0.0,
             kinematic: false,
             layer,
+            layers: layer.bit(),
             mask: layer.bit(),
         }
     }
@@ -59,6 +61,7 @@ impl PhysicsBody {
             damping: 0.0,
             kinematic: true,
             layer,
+            layers: layer.bit(),
             mask: layer.bit(),
         }
     }
@@ -83,8 +86,22 @@ impl PhysicsBody {
         self
     }
 
+    /// Give this body a multi-layer collider membership mask.
+    pub fn with_layers(mut self, layers: LayerMask) -> Self {
+        let previous = self.layers;
+        self.layers = layers;
+        if self.mask == previous {
+            self.mask = layers;
+        }
+        self
+    }
+
     pub fn filter(&self) -> LayerFilter {
-        LayerFilter::new(self.layer, self.mask)
+        let mut filter = LayerFilter::from_layers(self.layers, self.mask);
+        if self.layers.contains(self.layer) {
+            filter.layer = self.layer;
+        }
+        filter
     }
 
     pub fn interval(&self) -> VerticalInterval {
@@ -126,7 +143,7 @@ impl PhysicsBody {
     pub fn write_from_dynamic(&mut self, body: &DynamicBody) {
         self.position = body.position;
         self.velocity = body.velocity;
-        self.layer = body.filter.layer;
+        self.layers = body.filter.layers;
         self.mask = body.filter.mask;
     }
 }

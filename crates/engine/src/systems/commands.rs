@@ -40,9 +40,9 @@ pub fn apply_spawn_bodies(
         body.velocity = request.velocity;
         body.foot_y = request.foot_y;
         body.damping = request.damping;
-        if let Some(mask) = request.mask {
-            body.mask = mask;
-        }
+        let layers = request.layers.unwrap_or_else(|| request.layer.bit());
+        body.layers = layers;
+        body.mask = request.mask.unwrap_or(layers);
         let mut entity = commands.spawn((StableId(id), body));
         if let Some(intent) = request.move_intent {
             entity.insert(intent);
@@ -62,14 +62,15 @@ pub fn apply_spawn_prisms(
     for request in reader.read() {
         let id = next_id.next_prism;
         next_id.next_prism += 1;
-        let mask = request
-            .mask
+        let layers = request
+            .layers
             .unwrap_or_else(|| LayerMask::from_layer(request.layer));
+        let mask = request.mask.unwrap_or(layers);
         let prism = StaticPrism::new(
             PrismId(id),
             request.footprint,
             request.interval,
-            LayerFilter::new(request.layer, mask),
+            LayerFilter::from_layers(layers, mask),
         );
         commands.spawn(StaticCollision(prism));
         debug!(
@@ -139,8 +140,11 @@ pub fn apply_layer_transitions(
         );
         body.position = target_position;
         body.layer = state.layer;
-        if body.mask == old_layer.bit() && body.mask != state.layer.bit() {
-            body.mask = state.layer.bit();
+        if body.layers == old_layer.bit() {
+            body.layers = state.layer.bit();
+            if body.mask == old_layer.bit() {
+                body.mask = state.layer.bit();
+            }
         }
         body.foot_y = state.foot_y;
         body.vertical_velocity = 0.0;
@@ -186,14 +190,15 @@ pub fn apply_explosions(
     mut stats: ResMut<EngineStats>,
 ) {
     for request in reader.read() {
-        let mask = request
-            .mask
+        let layers = request
+            .layers
             .unwrap_or_else(|| LayerMask::from_layer(request.layer));
+        let mask = request.mask.unwrap_or(layers);
         let explosion = Explosion::new(
             request.center,
             request.radius,
             request.strength,
-            LayerFilter::new(request.layer, mask),
+            LayerFilter::from_layers(layers, mask),
             request.vertical,
         );
         let entries = gather_bodies(&mut query);

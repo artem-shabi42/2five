@@ -1,7 +1,8 @@
 //! Layer-aware collider wrapper and overlap/cast queries.
 //!
 //! Every query checks layer membership/mask before running any narrow-phase
-//! geometry so different layers can never interact.
+//! geometry, so single-layer objects on different layers cannot interact while
+//! multi-layer colliders/queries hit every covered layer allowed by the masks.
 
 use crate::cast::{ray_vs_circle, ray_vs_obb, ray_vs_rect, Ray, RayHit};
 use crate::circle::{circle_circle_contact, Circle};

@@ -1,104 +1,214 @@
-//! Simple top-down 2D visualization for the interactive demo.
+//! Angled 3D visualization for the 2.5D top-down demo.
 
-use crate::scenario::{self, WORLD_SCALE};
+use crate::scenario::{self, GROUND, UPPER};
 use bevy::prelude::*;
 use collision::LayerId;
 use engine::{PhysicsBody, StableId, StaticCollision};
-use rand::{rngs::StdRng, RngExt, SeedableRng};
 
-fn world_to_screen(position: glam::Vec2, z: f32) -> Vec3 {
-    Vec3::new(position.x * WORLD_SCALE, position.y * WORLD_SCALE, z)
+fn material(
+    materials: &mut Assets<StandardMaterial>,
+    color: Color,
+    roughness: f32,
+    metallic: f32,
+) -> Handle<StandardMaterial> {
+    materials.add(StandardMaterial {
+        base_color: color,
+        perceptual_roughness: roughness,
+        metallic,
+        ..default()
+    })
+}
+
+fn spawn_cuboid(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<StandardMaterial>,
+    size: Vec3,
+    translation: Vec3,
+) {
+    commands.spawn((
+        Mesh3d(meshes.add(Cuboid::new(size.x, size.y, size.z))),
+        MeshMaterial3d(material),
+        Transform::from_translation(translation),
+    ));
+}
+
+/// Spawn camera, lighting, floor, raised platform, supports and stairs.
+pub fn spawn_scene(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    commands.insert_resource(ClearColor(Color::srgb(0.025, 0.05, 0.05)));
+    commands.insert_resource(GlobalAmbientLight {
+        color: Color::srgb(0.65, 0.82, 0.9),
+        brightness: 180.0,
+        ..default()
+    });
+
+    commands.spawn((
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: 38.0_f32.to_radians(),
+            ..default()
+        }),
+        Transform::from_xyz(12.5, 13.5, 16.5).looking_at(Vec3::new(1.0, 0.8, 0.0), Vec3::Y),
+    ));
+
+    commands.spawn((
+        DirectionalLight {
+            color: Color::srgb(1.0, 0.95, 0.86),
+            illuminance: 9_500.0,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        Transform::from_xyz(7.0, 13.0, 9.0).looking_at(Vec3::new(1.0, 0.0, 0.0), Vec3::Y),
+    ));
+
+    // Ground slab (top exactly at y = 0).
+    let ground_mat = material(&mut materials, Color::srgb(0.1, 0.19, 0.16), 0.95, 0.0);
+    spawn_cuboid(
+        &mut commands,
+        &mut meshes,
+        ground_mat,
+        Vec3::new(16.8, 0.3, 11.8),
+        Vec3::new(0.0, -0.15, 0.0),
+    );
+
+    // Subtle grid lines make perspective and scale readable.
+    let grid_mat = material(&mut materials, Color::srgb(0.16, 0.3, 0.24), 0.9, 0.0);
+    for i in -4..=4 {
+        let x = i as f32 * 2.0;
+        spawn_cuboid(
+            &mut commands,
+            &mut meshes,
+            grid_mat.clone(),
+            Vec3::new(0.035, 0.015, 11.0),
+            Vec3::new(x, 0.008, 0.0),
+        );
+    }
+    for j in -2..=2 {
+        let z = j as f32 * 2.0;
+        spawn_cuboid(
+            &mut commands,
+            &mut meshes,
+            grid_mat.clone(),
+            Vec3::new(16.0, 0.015, 0.035),
+            Vec3::new(0.0, 0.008, z),
+        );
+    }
+
+    // Raised layer-1 platform: top at y = 2.0, slab 0.25 m thick.
+    let platform_mat = material(&mut materials, Color::srgb(0.21, 0.23, 0.42), 0.8, 0.05);
+    spawn_cuboid(
+        &mut commands,
+        &mut meshes,
+        platform_mat.clone(),
+        Vec3::new(5.0, 0.25, 5.6),
+        Vec3::new(4.5, 1.875, 0.0),
+    );
+    let support_mat = material(&mut materials, Color::srgb(0.14, 0.16, 0.3), 0.85, 0.05);
+    for (x, z) in [(2.3, -2.4), (2.3, 2.4), (6.6, -2.4), (6.6, 2.4)] {
+        spawn_cuboid(
+            &mut commands,
+            &mut meshes,
+            support_mat.clone(),
+            Vec3::new(0.32, 1.75, 0.32),
+            Vec3::new(x, 0.875, z),
+        );
+    }
+
+    // Visible five-step staircase from layer 0 (x = -2) to layer 1 (x = 2).
+    let stair_mat = material(&mut materials, Color::srgb(0.76, 0.59, 0.24), 0.72, 0.02);
+    for i in 0..5 {
+        let height = (i + 1) as f32 * 0.4;
+        let x = -2.0 + (i as f32 + 0.5) * 0.8;
+        spawn_cuboid(
+            &mut commands,
+            &mut meshes,
+            stair_mat.clone(),
+            Vec3::new(0.8, height, 2.0),
+            Vec3::new(x, height * 0.5, 0.0),
+        );
+    }
+}
+
+/// Create 3D block visuals for static prisms spawned by engine commands.
+pub fn spawn_prism_visuals(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    query: Query<&StaticCollision, Added<StaticCollision>>,
+) {
+    for collision in &query {
+        let prism = &collision.0;
+        let height = prism.interval.height().max(0.05);
+        let size = Vec3::new(
+            prism.footprint.half_extents.x * 2.0,
+            height,
+            prism.footprint.half_extents.y * 2.0,
+        );
+        let color = if prism.filter.layers.contains(LayerId::new(UPPER)) {
+            Color::srgb(0.43, 0.3, 0.72)
+        } else if prism.filter.layers.contains(LayerId::new(GROUND)) && prism.interval.max_y < 1.7 {
+            Color::srgb(0.62, 0.38, 0.18)
+        } else {
+            Color::srgb(0.33, 0.39, 0.43)
+        };
+        let mat = material(&mut materials, color, 0.78, 0.04);
+        let y = (prism.interval.min_y + prism.interval.max_y) * 0.5;
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(size.x, size.y, size.z))),
+            MeshMaterial3d(mat),
+            Transform::from_xyz(prism.footprint.center.x, y, prism.footprint.center.y)
+                .with_rotation(Quat::from_rotation_y(-prism.footprint.rotation)),
+        ));
+    }
 }
 
 fn body_color(body: &PhysicsBody) -> Color {
     if body.kinematic {
         Color::srgb(0.2, 0.9, 0.95)
-    } else if body.layer == LayerId::new(scenario::UPPER) {
-        Color::srgb(0.65, 0.45, 1.0)
+    } else if body.layer == LayerId::new(UPPER) {
+        Color::srgb(0.68, 0.46, 1.0)
     } else {
-        Color::srgb(0.95, 0.35, 0.25)
+        Color::srgb(1.0, 0.38, 0.28)
     }
 }
 
-pub fn spawn_decor(mut commands: Commands) {
-    // Ground floor visualization.
-    commands.spawn((
-        Sprite::from_color(
-            Color::srgb(0.10, 0.14, 0.12),
-            Vec2::new(17.0 * WORLD_SCALE, 12.0 * WORLD_SCALE),
-        ),
-        Transform::from_xyz(0.0, 0.0, 0.0),
-    ));
-    // Upper layer footprint overlaps the ground layer.
-    commands.spawn((
-        Sprite::from_color(
-            Color::srgba(0.25, 0.45, 0.95, 0.22),
-            Vec2::new(6.5 * WORLD_SCALE, 9.0 * WORLD_SCALE),
-        ),
-        Transform::from_xyz(4.25 * WORLD_SCALE, 0.0, 1.0),
-    ));
-    // Stairs footprint.
-    commands.spawn((
-        Sprite::from_color(
-            Color::srgba(0.95, 0.85, 0.35, 0.35),
-            Vec2::new(4.0 * WORLD_SCALE, 2.0 * WORLD_SCALE),
-        ),
-        Transform::from_xyz(0.0, 0.0, 1.5),
-    ));
-    // Deterministic seeded decorative markers.
-    let mut rng = StdRng::seed_from_u64(demo_rng_seed());
-    for _ in 0..24 {
-        let x = rng.random_range(-7.5..7.5) * WORLD_SCALE;
-        let y = rng.random_range(-5.0..5.0) * WORLD_SCALE;
-        commands.spawn((
-            Sprite::from_color(Color::srgba(0.7, 0.8, 0.7, 0.12), Vec2::splat(2.0)),
-            Transform::from_xyz(x, y, 0.5),
-        ));
-    }
-}
-
-fn demo_rng_seed() -> u64 {
-    25
-}
-
-pub fn spawn_prism_visuals(
-    mut commands: Commands,
-    query: Query<&StaticCollision, Added<StaticCollision>>,
-) {
-    for collision in &query {
-        let prism = &collision.0;
-        let size = prism.footprint.half_extents * 2.0 * WORLD_SCALE;
-        let color = if prism.filter.layer == LayerId::new(scenario::UPPER) {
-            Color::srgb(0.55, 0.35, 0.85)
-        } else {
-            Color::srgb(0.45, 0.48, 0.5)
-        };
-        let rotation = Quat::from_rotation_z(prism.footprint.rotation);
-        commands.spawn((
-            Sprite::from_color(color, size),
-            Transform::from_translation(world_to_screen(prism.footprint.center, 2.0))
-                .with_rotation(rotation),
-        ));
-    }
-}
-
+/// Attach a capsule mesh and material to newly spawned physics bodies.
 pub fn attach_body_visuals(
     mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     query: Query<(Entity, &StableId, &PhysicsBody), Added<PhysicsBody>>,
 ) {
     for (entity, _id, body) in &query {
-        let size = Vec2::splat(body.radius * 2.0 * WORLD_SCALE);
-        let z = 3.0 + body.layer.0 as f32 * 0.25;
+        let color = body_color(body);
+        let mat = material(&mut materials, color, 0.42, 0.08);
+        let segment = (body.height - body.radius * 2.0).max(0.08);
+        let y = body.foot_y + body.height * 0.5;
         commands.entity(entity).insert((
-            Sprite::from_color(body_color(body), size),
-            Transform::from_translation(world_to_screen(body.position, z)),
+            Mesh3d(meshes.add(Capsule3d::new(body.radius, segment))),
+            MeshMaterial3d(mat),
+            Transform::from_xyz(body.position.x, y, body.position.y),
         ));
     }
 }
 
+/// Keep capsule visuals aligned with the 2.5D physics position and height.
 pub fn sync_body_visuals(mut query: Query<(&PhysicsBody, &mut Transform)>) {
     for (body, mut transform) in &mut query {
-        let z = transform.translation.z;
-        transform.translation = world_to_screen(body.position, z);
+        let y = body.foot_y + body.height * 0.5;
+        transform.translation = Vec3::new(body.position.x, y, body.position.y);
     }
+}
+
+/// Small helper used by main to log scene setup with scenario constants.
+pub fn scene_summary() -> String {
+    format!(
+        "3D angled camera scene for layers {} and {}",
+        scenario::GROUND,
+        scenario::UPPER
+    )
 }

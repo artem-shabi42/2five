@@ -33,11 +33,12 @@ Physics runs in Bevy's `FixedUpdate` at 60 Hz with a defensive timestep clamp.
 
 ## Demo
 
-The demo has two overlapping height layers: a ground arena (layer 0) and an
-upper platform (layer 1). The player climbs stairs from layer 0 to layer 1 using
-the 0.5 m step-up threshold. Layer 0 walls/obstacles do not affect layer 1
-bodies, and explosions only affect bodies on the same layer and overlapping
-vertical interval.
+The demo is a 2.5D top-down arena rendered in 3D with an angled camera so height
+is visible. It has two overlapping height layers: a ground arena (layer 0) with
+blocks/crates and an upper platform (layer 1) with rails and a crate. A visible
+five-step staircase climbs from layer 0 to layer 1 using the 0.5 m step-up
+threshold. Layer 0 walls/obstacles do not affect layer 1 bodies, and explosions
+only affect bodies on the same layer and overlapping vertical interval.
 
 Controls:
 

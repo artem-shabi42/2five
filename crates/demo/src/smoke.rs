@@ -56,7 +56,7 @@ fn smoke_script(
                 .iter()
                 .find(|(stable, _)| stable.0 == scenario::PLAYER_ID)
                 .is_some_and(|(_, body)| {
-                    body.layer == LayerId::new(scenario::UPPER) && body.position.x >= 5.5
+                    body.layer == LayerId::new(scenario::UPPER) && body.position.x >= 4.2
                 });
             if stop {
                 intent.direction = Vec2::ZERO;
@@ -103,9 +103,9 @@ fn validate(app: &mut App) -> Result<(), String> {
             player.layer, player.foot_y
         ));
     }
-    if player.position.x < 5.0 {
+    if player.position.x < 4.0 {
         return Err(format!(
-            "player did not cross layer 0 obstacle area: {:?}",
+            "player did not reach the raised platform: {:?}",
             player.position
         ));
     }
@@ -126,13 +126,13 @@ fn validate(app: &mut App) -> Result<(), String> {
             enemy_c.position
         ));
     }
-    if enemy_d.position.x <= 4.1 {
+    if enemy_d.position.x <= 4.1 || enemy_d.layer != LayerId::new(scenario::UPPER) {
         return Err(format!(
-            "player did not push layer 1 enemy: {:?}",
-            enemy_d.position
+            "player did not push layer 1 enemy: {:?} layer={:?}",
+            enemy_d.position, enemy_d.layer
         ));
     }
-    if (enemy_e.position - Vec2::new(0.0, -3.0)).length() > 1.0e-4
+    if (enemy_e.position - Vec2::new(3.0, -2.0)).length() > 1.0e-4
         || enemy_e.velocity.length() > 1.0e-4
     {
         return Err(format!(
@@ -146,8 +146,10 @@ fn validate(app: &mut App) -> Result<(), String> {
             stats.last_explosion_hits
         ));
     }
-    if enemy_a.velocity.length() < 0.05 && enemy_b.velocity.length() < 0.05 {
-        return Err("explosion/impulse did not affect layer 0 enemies".into());
+    if enemy_a.position.distance(Vec2::new(0.0, -3.0)) < 1.0
+        && enemy_b.position.distance(Vec2::new(0.2, -3.0)) < 1.0
+    {
+        return Err("explosion/impulse did not move layer 0 enemies".into());
     }
     if !LayerMask::from_layer(LayerId::new(scenario::GROUND))
         .contains(LayerId::new(scenario::GROUND))

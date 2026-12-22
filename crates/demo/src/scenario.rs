@@ -1,7 +1,6 @@
-//! Demo scenario: two overlapping height layers, stairs, walls and bodies.
+//! Demo scenario: a 2.5D top-down arena with stairs, crates and two layers.
 
-use collision::Rect;
-use collision::{LayerId, LayerMask};
+use collision::{LayerId, LayerMask, Rect};
 use engine::{SpawnBody, SpawnPrism};
 use glam::Vec2;
 use height::{
@@ -12,7 +11,6 @@ use serde::{Deserialize, Serialize};
 pub const PLAYER_ID: u64 = 1;
 pub const GROUND: u32 = 0;
 pub const UPPER: u32 = 1;
-pub const WORLD_SCALE: f32 = 40.0;
 
 /// Tunable scenario parameters loaded from optional RON config text.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -53,8 +51,8 @@ pub fn build_field() -> HeightField {
     field.add_layer(HeightLayer::new(layer_ground(), 0.0));
     field.add_layer(HeightLayer::new(layer_upper(), 2.0));
 
-    // Stairs from layer 0 to layer 1 along +X. Each step rises 0.4 m, under
-    // the default 0.5 m step-up threshold.
+    // Visible staircase from layer 0 to layer 1 along +X. Each step rises
+    // 0.4 m, which is below the default 0.5 m step-up threshold.
     add_stairs_transition(
         &mut field,
         layer_ground(),
@@ -68,9 +66,9 @@ pub fn build_field() -> HeightField {
         10,
     );
 
-    // A flat upper-layer landing pad overlapping the ground layer area.
+    // Raised landing surface on layer 1 above the layer 0 ground footprint.
     field.add_area(HeightArea::flat(
-        AreaShape::Rect(Rect::new(Vec2::new(5.25, 0.0), Vec2::new(2.75, 4.5))),
+        AreaShape::Rect(Rect::new(Vec2::new(4.5, 0.0), Vec2::new(2.5, 2.8))),
         layer_upper(),
         2.0,
         1,
@@ -90,15 +88,16 @@ pub fn body_requests() -> Vec<SpawnBody> {
             .with_foot_y(0.0)
             .with_velocity(Vec2::new(-0.5, -0.2))
             .with_damping(0.15),
-        // Layer 0 enemy C drives into the right wall.
-        SpawnBody::dynamic(Vec2::new(6.0, -3.0), 0.45, 1.5, 1.0, layer_ground())
+        // Layer 0 enemy C drives into the right arena wall.
+        SpawnBody::dynamic(Vec2::new(5.5, -3.0), 0.45, 1.5, 1.0, layer_ground())
             .with_foot_y(0.0)
             .with_velocity(Vec2::new(4.0, 0.0)),
-        // Layer 1 enemy D sits above a layer 0 obstacle, then gets pushed by
-        // the player on layer 1.
-        SpawnBody::dynamic(Vec2::new(4.0, 0.0), 0.45, 1.5, 1.0, layer_upper()).with_foot_y(2.0),
-        // Layer 1 enemy E shares XZ with the layer 0 explosion center.
-        SpawnBody::dynamic(Vec2::new(0.0, -3.0), 0.45, 1.5, 1.0, layer_upper())
+        // Layer 1 enemy D stands on the raised platform and gets pushed by
+        // the player after climbing the stairs.
+        SpawnBody::dynamic(Vec2::new(3.8, 0.0), 0.45, 1.5, 1.0, layer_upper()).with_foot_y(2.0),
+        // Layer 1 enemy E is within the layer 0 explosion radius in XZ, but
+        // must not react because it lives on another layer / vertical range.
+        SpawnBody::dynamic(Vec2::new(3.0, -2.0), 0.45, 1.5, 1.0, layer_upper())
             .with_foot_y(2.0)
             .with_mask(LayerMask::from_layer(layer_upper())),
     ]
@@ -108,10 +107,10 @@ pub fn prism_requests() -> Vec<SpawnPrism> {
     let mut prisms = Vec::new();
     let ground = layer_ground();
     let upper = layer_upper();
-    let low = VerticalInterval::new(0.0, 3.0);
-    let high = VerticalInterval::new(1.5, 4.0);
+    let low = VerticalInterval::new(0.0, 2.0);
+    let high = VerticalInterval::new(2.0, 3.4);
 
-    // Layer 0 arena walls.
+    // Layer 0 arena boundary walls.
     prisms.push(SpawnPrism::from_rect(
         Vec2::new(-8.0, 0.0),
         Vec2::new(0.3, 5.5),
@@ -137,19 +136,55 @@ pub fn prism_requests() -> Vec<SpawnPrism> {
         ground,
     ));
 
-    // Layer 0 obstacle overlapping layer 1 space. Layer 1 bodies ignore it.
+    // Layer 0 test blocks / crates.
     prisms.push(SpawnPrism::from_rect(
-        Vec2::new(4.0, 0.0),
+        Vec2::new(-4.0, 3.0),
         Vec2::new(0.8, 0.8),
-        low,
+        VerticalInterval::new(0.0, 1.4),
+        ground,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(-1.0, -4.5),
+        Vec2::new(0.8, 0.7),
+        VerticalInterval::new(0.0, 1.2),
+        ground,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(5.0, 4.0),
+        Vec2::new(1.0, 0.8),
+        VerticalInterval::new(0.0, 2.2),
+        ground,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(1.5, 4.2),
+        Vec2::new(0.6, 0.6),
+        VerticalInterval::new(0.0, 1.0),
         ground,
     ));
 
-    // Layer 1 wall that only upper-layer bodies collide with.
+    // Layer 1 platform rails and a crate, blocking only upper-layer bodies.
     prisms.push(SpawnPrism::from_rect(
-        Vec2::new(7.5, 0.0),
-        Vec2::new(0.3, 5.5),
+        Vec2::new(6.8, 0.0),
+        Vec2::new(0.22, 2.8),
         high,
+        upper,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(4.0, -2.8),
+        Vec2::new(2.8, 0.18),
+        high,
+        upper,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(4.0, 2.8),
+        Vec2::new(2.8, 0.18),
+        high,
+        upper,
+    ));
+    prisms.push(SpawnPrism::from_rect(
+        Vec2::new(5.4, 1.5),
+        Vec2::new(0.45, 0.45),
+        VerticalInterval::new(2.0, 2.9),
         upper,
     ));
     prisms

@@ -1,4 +1,4 @@
-//! Bevy demo application for the 2five engine.
+//! Bevy 2.5D top-down demo application for the 2five engine.
 
 mod input;
 mod scenario;
@@ -16,31 +16,23 @@ fn main() -> AppExit {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: "2five — 2.5D collision/physics demo".into(),
+                title: "2five — 2.5D top-down physics demo".into(),
                 ..default()
             }),
             ..default()
         }))
         .add_plugins(EnginePlugin::default())
-        .add_systems(
-            Startup,
-            (setup_scenario, visuals::spawn_decor, setup_camera),
-        )
+        .add_systems(Startup, (setup_scenario, visuals::spawn_scene))
         .add_systems(
             Update,
             (
                 input::demo_input,
+                visuals::spawn_prism_visuals,
                 visuals::attach_body_visuals,
                 visuals::sync_body_visuals,
-                visuals::spawn_prism_visuals,
             ),
         )
         .run()
-}
-
-fn setup_camera(mut commands: Commands) {
-    commands.spawn(Camera2d);
-    logging::info!("2five demo controls: WASD move, Space explosion, E impulse, R reset");
 }
 
 fn setup_scenario(
@@ -55,5 +47,8 @@ fn setup_scenario(
     for request in scenario::prism_requests() {
         prisms.write(request);
     }
-    logging::info!("2five demo scenario ready");
+    logging::info!(
+        "2five demo ready: {} — WASD move, Space explosion, Q multi-layer strike, E impulse, R reset",
+        visuals::scene_summary()
+    );
 }

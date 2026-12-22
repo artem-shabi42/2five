@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-bevy = { version = "=0.20.1", default-features = false, features = ["std", "2d"] }
+bevy = { version = "=0.20.1", default-features = false, features = ["std", "3d"] }
 collision.workspace = true
 height.workspace = true
 dynamics.workspace = true

@@ -47,7 +47,7 @@ pub fn layer_upper() -> LayerId {
 pub fn build_field() -> HeightField {
     let mut field = HeightField::new();
     field.add_layer(HeightLayer::new(layer_ground(), 0.0));
-    field.add_layer(HeightLayer::new(layer_upper(), 2.0));
+    field.add_layer(HeightLayer::new(layer_upper(), 0.0));
 
     // Visible staircase geometry on both layers. The game decides when the
     // player switches layers, the library only describes surfaces.
@@ -135,6 +135,9 @@ pub fn body_requests() -> Vec<SpawnBody> {
         // Falling test body: starts in the air; the demo policy decides it is
         // a fall and applies gravity until it lands.
         SpawnBody::dynamic(Vec2::new(-6.0, -3.5), 0.45, 1.5, 1.0, layer_ground()).with_foot_y(4.0),
+        // Falling from layer 1 outside the platform: the support query finds
+        // the ground on layer 0 and the game switches layers on landing.
+        SpawnBody::dynamic(Vec2::new(-6.0, 4.0), 0.45, 1.5, 1.0, layer_upper()).with_foot_y(4.0),
     ]
 }
 

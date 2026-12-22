@@ -138,8 +138,18 @@ fn validate(app: &mut App) -> Result<(), String> {
             demo_stats.layer_transitions
         ));
     }
-    if demo_stats.landings < 1 {
-        return Err("falling test body did not land".into());
+    if demo_stats.landings < 2 {
+        return Err(format!(
+            "expected two falling bodies to land, got {}",
+            demo_stats.landings
+        ));
+    }
+    let faller = body_by_id(world, 8);
+    if faller.layer != LayerId::new(scenario::GROUND) || faller.foot_y > 0.1 {
+        return Err(format!(
+            "falling layer 1 body did not switch to ground: layer={:?} y={}",
+            faller.layer, faller.foot_y
+        ));
     }
 
     let enemy_a = body_by_id(world, 2);

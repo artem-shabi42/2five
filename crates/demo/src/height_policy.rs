@@ -21,6 +21,8 @@ pub struct DemoHeightRules {
     pub smoothing_rate: f32,
     /// Downward gravity acceleration in m/s^2.
     pub gravity: f32,
+    /// How far down the game looks for a landing surface while falling.
+    pub fall_probe_distance: f32,
 }
 
 impl Default for DemoHeightRules {
@@ -30,6 +32,7 @@ impl Default for DemoHeightRules {
             step_down: 0.5,
             smoothing_rate: 12.0,
             gravity: 20.0,
+            fall_probe_distance: 64.0,
         }
     }
 }
@@ -116,19 +119,50 @@ pub fn demo_height_system(
                 }
             }
         } else {
-            // Falling: integrate gravity and let the game decide landing.
+            // Falling: integrate gravity and ask the height field which layer
+            // has support below. A character stepping off a staircase or a
+            // platform falls onto the ground layer instead of hanging in air.
+            let playable_layers = LayerMask::from_layer(scenario::layer_ground())
+                .union(LayerMask::from_layer(scenario::layer_upper()));
+            let landing = field.support_below(
+                playable_layers,
+                body.position,
+                body.foot_y,
+                rules.fall_probe_distance,
+            );
             let (new_y, new_vy) =
                 gravity_integrate(body.foot_y, body.vertical_velocity, rules.gravity, dt);
-            if new_y <= surface {
-                body.foot_y = surface;
-                body.vertical_velocity = 0.0;
-                body.grounded = true;
-                stats.landings += 1;
-                debug!(
-                    "game height rule: body id={} landed at y={} on layer {:?}",
-                    id, surface, body.layer
-                );
+            if let Some(landing) = landing {
+                if new_y <= landing.height {
+                    body.foot_y = landing.height;
+                    body.vertical_velocity = 0.0;
+                    body.grounded = true;
+                    if landing.layer != body.layer {
+                        let old_layer = body.layer;
+                        body.layer = landing.layer;
+                        if body.layers == old_layer.bit() {
+                            body.layers = landing.layer.bit();
+                            if body.mask == old_layer.bit() {
+                                body.mask = landing.layer.bit();
+                            }
+                        }
+                        stats.layer_transitions += 1;
+                        debug!(
+                            "game height rule: body id={} landed on layer {:?} after fall",
+                            id, landing.layer
+                        );
+                    }
+                    stats.landings += 1;
+                    debug!(
+                        "game height rule: body id={} landed at y={} on layer {:?}",
+                        id, landing.height, body.layer
+                    );
+                } else {
+                    body.foot_y = new_y;
+                    body.vertical_velocity = new_vy;
+                }
             } else {
+                // Nothing below at all: keep falling.
                 body.foot_y = new_y;
                 body.vertical_velocity = new_vy;
             }

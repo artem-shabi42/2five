@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/logging",
+    "crates/collision",
+    "crates/height",
+    "crates/dynamics",
+    "crates/engine",
+    "crates/demo",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["std"] }
+glam = "=0.33.12"
+serde = { version = "=1.0.230", features = ["derive"] }
+ron = "=0.12.3"
+thiserror = "=2.0.21"
+rand = "=0.10.5"
+logging = { path = "crates/logging" }
+collision = { path = "crates/collision" }
+height = { path = "crates/height" }
+dynamics = { path = "crates/dynamics" }
+engine = { path = "crates/engine" }
+
+[profile.dev]
+opt-level = 0
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

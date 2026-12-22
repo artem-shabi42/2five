@@ -1,0 +1,9 @@
+[package]
+name = "height"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+collision.workspace = true
+glam.workspace = true
+thiserror.workspace = true

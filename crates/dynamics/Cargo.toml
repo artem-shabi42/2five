@@ -1,0 +1,10 @@
+[package]
+name = "dynamics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+collision.workspace = true
+height.workspace = true
+glam.workspace = true
+logging.workspace = true

@@ -1,0 +1,16 @@
+[package]
+name = "demo"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["std", "2d"] }
+collision.workspace = true
+height.workspace = true
+dynamics.workspace = true
+engine.workspace = true
+glam.workspace = true
+logging.workspace = true
+rand.workspace = true
+serde.workspace = true
+ron.workspace = true

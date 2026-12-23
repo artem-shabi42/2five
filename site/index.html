@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>2five — ECS-схема физического движка</title>
+  <title>2five — схема ECS и физического движка</title>
   <script src="js/core/theme.js"></script>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
-  <link rel="stylesheet" href="css/schematic.css">
+  <link rel="stylesheet" href="css/ecs.css">
 </head>
 <body data-page="index" data-title-key="titleIndex">
   <header id="site-header"></header>
@@ -20,89 +20,75 @@
           <strong data-i18n="mainIdeaTitle"></strong>
           <p data-i18n="mainIdeaText"></p>
         </div>
-        <p class="ecs-legend-line" data-i18n="ecsLegend"></p>
       </section>
 
-      <section id="schematic">
-        <h2><span>1</span> <span data-i18n="hSchematic"></span></h2>
-        <p data-i18n="schematicP1"></p>
-        <p data-i18n="schematicP2"></p>
-        <p class="hint" data-i18n="schematicHint"></p>
+      <section id="ecs">
+        <h2><span>1</span> <span data-i18n="hEcs"></span></h2>
+        <p data-i18n="ecsP1"></p>
+        <p data-i18n="ecsP2"></p>
 
-        <div class="interactive schematic" id="arch-schematic">
-          <div class="schematic-toolbar">
+        <div class="interactive ecs-world" id="ecs-world">
+          <div class="ecs-toolbar">
             <div class="btn-row">
-              <button type="button" id="arch-step" class="primary" data-i18n="schemStep"></button>
-              <button type="button" id="arch-step-tick" data-i18n="schemStepTick"></button>
-              <button type="button" id="arch-reset" data-i18n="schemReset"></button>
+              <button type="button" id="ecs-step-system" class="primary" data-i18n="stepSystem"></button>
+              <button type="button" id="ecs-step-tick" data-i18n="stepTick"></button>
+              <button type="button" id="ecs-reset" data-i18n="reset"></button>
             </div>
-            <span id="arch-next" class="status-pill subtle"></span>
+            <span id="ecs-next" class="status-pill subtle"></span>
           </div>
 
-          <div class="schematic-controls">
-            <strong data-i18n="schemControlsTitle"></strong>
-            <div class="setting-row">
-              <label for="arch-gravity"><span data-i18n="settingGravity"></span> <output id="arch-gravity-out">20.0</output></label>
-              <input id="arch-gravity" type="range" min="0" max="30" step="0.5" value="20">
+          <div class="ecs-section">
+            <div class="section-head">
+              <h3 data-i18n="componentsTitle"></h3>
+              <p class="hint" data-i18n="componentsHint"></p>
             </div>
-            <div class="setting-row">
-              <label for="arch-stepup"><span data-i18n="settingStepUp"></span> <output id="arch-stepup-out">0.50</output></label>
-              <input id="arch-stepup" type="range" min="0" max="1.2" step="0.05" value="0.5">
+            <div id="ecs-components" class="comp-palette"></div>
+          </div>
+
+          <div class="ecs-grid">
+            <div class="ecs-col">
+              <div class="section-head">
+                <h3 data-i18n="entitiesTitle"></h3>
+                <p class="hint" data-i18n="entitiesHint"></p>
+              </div>
+              <div id="ecs-entities" class="entity-list"></div>
+              <div class="archetype-panel">
+                <h3 data-i18n="archetypeTitle"></h3>
+                <p class="hint" data-i18n="archetypeHint"></p>
+                <div id="ecs-archetypes" class="archetype-list"></div>
+              </div>
             </div>
-            <div class="setting-row">
-              <label for="arch-stepdown"><span data-i18n="settingStepDown"></span> <output id="arch-stepdown-out">0.50</output></label>
-              <input id="arch-stepdown" type="range" min="0" max="1.2" step="0.05" value="0.5">
+
+            <div class="ecs-col">
+              <div class="section-head">
+                <h3 data-i18n="systemsTitle"></h3>
+                <p class="hint" data-i18n="systemsHint"></p>
+              </div>
+              <div id="ecs-systems" class="system-list"></div>
+            </div>
+
+            <div class="ecs-col">
+              <div class="section-head">
+                <h3 data-i18n="resourcesTitle"></h3>
+                <p class="hint" data-i18n="resourcesHint"></p>
+              </div>
+              <div id="ecs-resources" class="resource-list"></div>
+
+              <div class="section-head">
+                <h3 data-i18n="messagesTitle"></h3>
+                <p class="hint" data-i18n="messagesHint"></p>
+              </div>
+              <div id="ecs-messages"></div>
             </div>
           </div>
 
-          <div class="btn-row wrap schematic-messages">
-            <button type="button" data-arch-msg="bump" data-i18n="schemMsgBump"></button>
-            <button type="button" data-arch-msg="stairs" data-i18n="schemMsgStairs"></button>
-            <button type="button" data-arch-msg="air" data-i18n="schemMsgAir"></button>
-            <button type="button" data-arch-msg="ice" data-i18n="schemMsgIce"></button>
-            <button type="button" data-arch-msg="bush" data-i18n="schemMsgBush"></button>
-            <button type="button" data-arch-msg="impulse" data-i18n="schemMsgImpulse"></button>
-            <button type="button" data-arch-msg="inputvx" data-i18n="schemMsgInputVx"></button>
-          </div>
-
-          <div class="schematic-legend">
-            <span><i class="legend-swatch swatch-read"></i><span data-i18n="schemLegendRead"></span></span>
-            <span><i class="legend-swatch swatch-write"></i><span data-i18n="schemLegendWrite"></span></span>
-            <span><i class="legend-swatch swatch-running"></i><span data-i18n="schemLegendActive"></span></span>
-            <span><i class="legend-swatch swatch-game"></i><span data-i18n="schemLegendGame"></span></span>
-          </div>
-
-          <div class="schematic-board">
-            <svg id="arch-wires" class="schematic-wires" aria-hidden="true"></svg>
-            <div class="store-row">
-              <button type="button" class="store-node" data-store="messages">
-                <span class="store-title" data-i18n="storeMessagesTitle"></span>
-                <span class="store-text" data-i18n="storeMessagesText"></span>
-                <code id="arch-messages-live"></code>
-              </button>
-              <button type="button" class="store-node" data-store="resources">
-                <span class="store-title" data-i18n="storeResourcesTitle"></span>
-                <span class="store-text" data-i18n="storeResourcesText"></span>
-                <code id="arch-resources-live"></code>
-              </button>
-              <button type="button" class="store-node" data-store="components">
-                <span class="store-title" data-i18n="storeComponentsTitle"></span>
-                <span class="store-text" data-i18n="storeComponentsText"></span>
-                <code id="arch-components-live"></code>
-              </button>
-              <button type="button" class="store-node" data-store="model">
-                <span class="store-title" data-i18n="storeModelTitle"></span>
-                <span class="store-text" data-i18n="storeModelText"></span>
-                <code id="arch-model-live"></code>
-              </button>
+          <div class="ecs-detail-panel">
+            <div class="section-head">
+              <h3 data-i18n="detailTitle"></h3>
+              <p class="hint" data-i18n="detailHint"></p>
             </div>
-            <div id="arch-pipeline" class="pipeline-row" role="tablist"></div>
+            <div id="ecs-detail"></div>
           </div>
-
-          <div class="schematic-detail" id="arch-detail"></div>
-
-          <h3 data-i18n="schemLiveTitle"></h3>
-          <div id="arch-live" class="live-table-wrap"></div>
         </div>
       </section>
     </main>
@@ -112,15 +98,17 @@
   <script src="js/core/i18n.js"></script>
   <script src="js/core/shell.js"></script>
   <script src="js/i18n/common.js"></script>
+  <script src="js/i18n/components.js"></script>
   <script src="js/i18n/systems.js"></script>
-  <script src="js/i18n/schematic.js"></script>
+  <script src="js/i18n/page.js"></script>
   <script src="js/model/field.js"></script>
   <script src="js/model/world.js"></script>
   <script src="js/model/systems-kinematic.js"></script>
   <script src="js/model/systems-vertical.js"></script>
   <script src="js/model/runtime.js"></script>
-  <script src="js/schematic/wires.js"></script>
-  <script src="js/schematic/controller.js"></script>
+  <script src="js/ecs/schema.js"></script>
+  <script src="js/ecs/render.js"></script>
+  <script src="js/ecs/controller.js"></script>
   <script src="js/pages/index.js"></script>
 </body>
 </html>

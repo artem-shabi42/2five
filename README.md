@@ -86,11 +86,14 @@ just smoke        # cargo run -p testbench -- --smoke
 
 ## Interactive site
 
-`site/index.html` is a single interactive ECS schematic of the engine: click
-systems or storage nodes to inspect contracts, step one system or a whole tick,
-and watch read/write wires and live component values update. The page includes
-resource sliders, message buttons, RU/EN switching and a dark theme toggle.
-Open `site/index.html` directly or serve the folder:
+`site/index.html` is a single interactive ECS schematic of the engine and
+where its components live: engine component palette (`StableId`, `PhysicsBody`,
+`Gravity`, `SurfaceState`, `StaticCollision`), entities and Bevy archetypes,
+systems with their `Query` signatures, resources and messages. Click nodes to
+inspect connections, add or remove `Gravity` / `SurfaceState` to see query
+matching and archetypes update, and step one system or a whole tick to watch
+live component values change. RU/EN switching and a dark theme toggle are
+included. Open `site/index.html` directly or serve the folder:
 
 ```sh
 python3 -m http.server -d site 8000

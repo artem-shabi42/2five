@@ -34,6 +34,7 @@
     for (const entity of physicsEntities(world)) {
       const body = entity.PhysicsBody;
       const state = entity.SurfaceState;
+      if (!state) continue;
       const oldGrounded = body.grounded;
       const oldLayer = body.layer;
       const oldArea = state.areaId || null;

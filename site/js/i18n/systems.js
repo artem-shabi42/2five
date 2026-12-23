@@ -1,13 +1,7 @@
 window.TwoFive.i18n.add({
   ru: {
-    hSystems: "Системы и порядок в FixedUpdate",
-    systemsP1: "Все системы движка собраны в PhysicsSet и выстроены через .chain(). Это не скрытый порядок: он задан в одном месте, поэтому тик детерминирован.",
-    systemsP2: "Одна и та же сущность проходит через конвейер: Commands применяет команды, игра пишет velocity, SurfaceForces меняет скорость на опоре, Movement двигает в XZ, Overlap расталкивает, Gravity работает по вертикали, Support обновляет высоту и SurfaceState, Finalize считает статистику.",
-    tableSet: "Сет",
     tableReads: "Читает",
     tableWrites: "Пишет",
-    tableWhy: "Зачем в этом месте",
-    determinismNote: "Детерминизм: системы собирают сущности и сортируют по StableId перед применением столкновений, разделения, импульсов и взрывов. Frame delta не используется — только фиксированный timestep с защитным clamp.",
     sys0Title: "Commands", sys0Reads: "MessageReader<SpawnBody, TeleportBody, TransitionLayer, ApplyImpulse, Explode>", sys0Writes: "Entities, PhysicsBody, StaticCollision, Gravity, SurfaceState, NextStableId", sys0Text: "Применяет очередь сообщений в детерминированном порядке. Именно здесь TeleportBody меняет position/foot_y, а ApplyImpulse — velocity по inv_mass.",
     sys1Title: "Input (слот игры)", sys1Reads: "PhysicsBody (только игровые системы)", sys1Writes: "PhysicsBody.velocity", sys1Text: "В движке в этом сете нет систем. Игра сама решает, как менять velocity: напрямую, через ускорение или через сообщения. Движок ввод не читает.",
     sys2Title: "SurfaceForces", sys2Reads: "PhysicsBody.velocity, mass, grounded; SurfaceState.material; PhysicsSettings.gravity", sys2Writes: "PhysicsBody.velocity", sys2Text: "Трение Кулона: постоянное замедление friction * gravity * dt, масса не участвует. Вязкость: скорость умножается на (1 - viscosity * dt / mass), поэтому тяжёлое тело тормозит медленнее.",
@@ -18,14 +12,8 @@ window.TwoFive.i18n.add({
     sys7Title: "Finalize", sys7Reads: "StableId, StaticCollision, PhysicsBody, EngineStats", sys7Writes: "EngineStats", sys7Text: "Считает статистику тика: количество тел, призм, коллизий, приземлений. После Finalize игровые системы могут читать SurfaceState и двигать модельки.",
   },
   en: {
-    hSystems: "Systems and ordering in FixedUpdate",
-    systemsP1: "All engine systems are grouped into PhysicsSet and chained with .chain(). Ordering is not hidden: it is declared in one place, so a tick is deterministic.",
-    systemsP2: "An entity travels through one pipeline: Commands applies commands, the game writes velocity, SurfaceForces changes velocity on the support surface, Movement moves in XZ, Overlap separates bodies, Gravity works vertically, Support updates height and SurfaceState, Finalize updates stats.",
-    tableSet: "Set",
     tableReads: "Reads",
     tableWrites: "Writes",
-    tableWhy: "Why here",
-    determinismNote: "Determinism: systems gather entities and sort by StableId before collision resolution, separation, impulses and explosions. Frame delta is never used — only a fixed timestep with a defensive clamp.",
     sys0Title: "Commands", sys0Reads: "MessageReader<SpawnBody, TeleportBody, TransitionLayer, ApplyImpulse, Explode>", sys0Writes: "Entities, PhysicsBody, StaticCollision, Gravity, SurfaceState, NextStableId", sys0Text: "Applies queued messages in deterministic order. TeleportBody changes position/foot_y here, and ApplyImpulse changes velocity via inv_mass.",
     sys1Title: "Input (game slot)", sys1Reads: "PhysicsBody (game systems only)", sys1Writes: "PhysicsBody.velocity", sys1Text: "The engine has no systems in this set. The game decides how to change velocity: directly, via acceleration or via messages. The engine never reads input.",
     sys2Title: "SurfaceForces", sys2Reads: "PhysicsBody.velocity, mass, grounded; SurfaceState.material; PhysicsSettings.gravity", sys2Writes: "PhysicsBody.velocity", sys2Text: "Coulomb friction: constant deceleration friction * gravity * dt, mass-independent. Viscosity multiplies velocity by (1 - viscosity * dt / mass), so heavier bodies slow down less.",

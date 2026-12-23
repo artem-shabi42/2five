@@ -1,24 +1,13 @@
 (function () {
   const tf = window.TwoFive;
-  const NAV = [
-    { key: "tocEcs", href: "index.html#ecs", pages: ["index"], anchor: "ecs" },
-    { key: "tocSchematic", href: "index.html#schematic", pages: ["index"], anchor: "schematic" },
-    { key: "tocWorld", href: "world.html", pages: ["world"] },
-    { key: "tocSystems", href: "systems.html", pages: ["systems"] },
-    { key: "tocData", href: "data.html", pages: ["data"] },
-    { key: "tocLayers", href: "layers.html", pages: ["layers"] },
-    { key: "tocGame", href: "game.html", pages: ["game"] },
-    { key: "tocFaq", href: "faq.html", pages: ["faq"] },
-  ];
 
   function render() {
-    const page = document.body.dataset.page || "index";
     const header = document.getElementById("site-header");
     if (header) {
       header.className = "site-header";
       header.innerHTML = `
         <div class="header-inner">
-          <a class="logo" href="index.html">2five</a>
+          <a class="logo" href="#top">2five</a>
           <span class="header-sub" data-i18n="headerSub"></span>
           <button type="button" class="theme-btn" id="theme-toggle"></button>
           <div class="lang-switch" role="group" aria-label="Language">
@@ -26,17 +15,6 @@
             <button type="button" class="lang-btn" data-lang="en">EN</button>
           </div>
         </div>`;
-    }
-
-    const toc = document.getElementById("site-toc");
-    if (toc) {
-      toc.className = "toc";
-      toc.setAttribute("aria-label", "Contents");
-      const links = NAV.map((item) => {
-        const active = item.pages.includes(page) && (!item.anchor || item.anchor === "ecs");
-        return `<a href="${item.href}" class="${active ? "is-active" : ""}" data-i18n="${item.key}"></a>`;
-      }).join("");
-      toc.innerHTML = `<p class="toc-title" data-i18n="tocTitle"></p>${links}`;
     }
 
     const footer = document.getElementById("site-footer");

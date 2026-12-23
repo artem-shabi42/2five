@@ -36,6 +36,12 @@
     const btnStep = document.getElementById("arch-step");
     const btnTick = document.getElementById("arch-step-tick");
     const btnReset = document.getElementById("arch-reset");
+    const gravityInput = document.getElementById("arch-gravity");
+    const gravityOut = document.getElementById("arch-gravity-out");
+    const stepUpInput = document.getElementById("arch-stepup");
+    const stepUpOut = document.getElementById("arch-stepup-out");
+    const stepDownInput = document.getElementById("arch-stepdown");
+    const stepDownOut = document.getElementById("arch-stepdown-out");
 
     let world = model.createWorld();
     let inspect = { kind: "system", index: 0 };
@@ -219,6 +225,15 @@
         <div class="detail-row"><span class="tag tag-write">${esc(t("tableWrites"))}</span><span>${esc(writes)}</span></div>`;
     }
 
+    function syncControls() {
+      gravityInput.value = String(world.settings.gravity);
+      gravityOut.textContent = world.settings.gravity.toFixed(1);
+      stepUpInput.value = String(world.settings.stepUp);
+      stepUpOut.textContent = world.settings.stepUp.toFixed(2);
+      stepDownInput.value = String(world.settings.stepDown);
+      stepDownOut.textContent = world.settings.stepDown.toFixed(2);
+    }
+
     function updateLive() {
       const t = tf.i18n.t;
       const queueText = t("schemQueue") + ": " + world.messages.length
@@ -226,12 +241,16 @@
       msgBox.textContent = queueText;
       resBox.textContent = t("schemTick") + "=" + world.tick
         + " · gravity=" + world.settings.gravity.toFixed(1)
-        + " · step_up=" + world.settings.stepUp.toFixed(2);
+        + " · step_up=" + world.settings.stepUp.toFixed(2)
+        + " · step_down=" + world.settings.stepDown.toFixed(2);
       const player = world.entities[0];
       const enemy = world.entities[1];
-      compBox.textContent = "#1 foot_y=" + player.PhysicsBody.footY.toFixed(2)
-        + " layers=" + model.formatLayers(player.PhysicsBody.layersBits)
-        + " · #2 foot_y=" + enemy.PhysicsBody.footY.toFixed(2);
+      const drone = world.entities[2];
+      compBox.textContent = [
+        "#" + player.id + ": PhysicsBody, Gravity, SurfaceState",
+        "#" + enemy.id + ": PhysicsBody, Gravity, SurfaceState",
+        "#" + drone.id + ": PhysicsBody, SurfaceState (no Gravity)",
+      ].join(" · ");
       const modelY = player.SurfaceState.visualY + player.PhysicsBody.height * 0.5;
       modelBox.textContent = "#1 Transform.y=" + modelY.toFixed(2)
         + " (visual_y=" + player.SurfaceState.visualY.toFixed(2) + ")";
@@ -242,6 +261,7 @@
         const modelHeight = s.visualY + b.height * 0.5;
         return `<tr>
           <td>#${e.id}</td>
+          <td>${b.mass.toFixed(1)}</td>
           <td>${b.footY.toFixed(2)}</td>
           <td>${b.velocityX.toFixed(2)}</td>
           <td>${b.verticalVelocity.toFixed(2)}</td>
@@ -251,12 +271,14 @@
           <td>${s.collisionY.toFixed(2)}</td>
           <td>${s.visualY.toFixed(2)}</td>
           <td>${modelHeight.toFixed(2)}</td>
+          <td>${s.material.friction.toFixed(2)}/${s.material.viscosity.toFixed(2)}</td>
         </tr>`;
       }).join("");
       live.innerHTML = `
         <table class="live-table">
           <thead><tr>
             <th>${t("schemLiveEntity")}</th>
+            <th>${t("schemLiveMass")}</th>
             <th>${t("schemLiveFootY")}</th>
             <th>${t("schemLiveVx")}</th>
             <th>${t("schemLiveVy")}</th>
@@ -266,6 +288,7 @@
             <th>${t("schemLiveCollisionY")}</th>
             <th>${t("schemLiveVisualY")}</th>
             <th>${t("schemLiveModelY")}</th>
+            <th>${t("schemLiveMaterial")}</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>`;
@@ -389,8 +412,25 @@
       busy = false;
       world = model.createWorld();
       inspect = { kind: "system", index: 0 };
+      syncControls();
       render();
     }
+
+    gravityInput.addEventListener("input", () => {
+      world.settings.gravity = Number(gravityInput.value);
+      gravityOut.textContent = world.settings.gravity.toFixed(1);
+      updateLive();
+    });
+    stepUpInput.addEventListener("input", () => {
+      world.settings.stepUp = Number(stepUpInput.value);
+      stepUpOut.textContent = world.settings.stepUp.toFixed(2);
+      updateLive();
+    });
+    stepDownInput.addEventListener("input", () => {
+      world.settings.stepDown = Number(stepDownInput.value);
+      stepDownOut.textContent = world.settings.stepDown.toFixed(2);
+      updateLive();
+    });
 
     btnStep.addEventListener("click", stepOneSystem);
     btnTick.addEventListener("click", animateTick);
@@ -408,12 +448,33 @@
       btn.addEventListener("click", () => {
         if (busy) return;
         const kind = btn.dataset.archMsg;
-        if (kind === "bump") {
-          world.messages.push({ type: "TeleportBody", entityId: 1, x: -4.5, footY: 0, clearVelocity: true });
-        } else if (kind === "air") {
-          world.messages.push({ type: "TeleportBody", entityId: 1, x: -4.5, footY: 3.2, clearVelocity: true });
-        } else if (kind === "impulse") {
+        if (kind === "inputvx") {
+          const player = world.entities[0];
+          player.PhysicsBody.velocityX = 4;
+          model.logEvent(world, 1, "Input(game) #1 vx=4.00");
+          inspect = { kind: "system", index: 1 };
+          render();
+          return;
+        }
+        if (kind === "impulse") {
           world.messages.push({ type: "ApplyImpulse", entityId: 2, impulseX: 4 });
+        } else {
+          const spots = {
+            bump: { x: -4.5, footY: 0 },
+            stairs: { x: -0.8, footY: 0.8 },
+            air: { x: -4.5, footY: 3.2 },
+            ice: { x: -6.9, footY: 0 },
+            bush: { x: -3.0, footY: 0 },
+          };
+          const spot = spots[kind];
+          if (!spot) return;
+          world.messages.push({
+            type: "TeleportBody",
+            entityId: 1,
+            x: spot.x,
+            footY: spot.footY,
+            clearVelocity: true,
+          });
         }
         updateLive();
         updateStatus();
@@ -431,6 +492,7 @@
     });
 
     buildPipeline();
+    syncControls();
     render();
   }
 

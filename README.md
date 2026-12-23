@@ -86,18 +86,10 @@ just smoke        # cargo run -p testbench -- --smoke
 
 ## Interactive site
 
-`site/` is a small multi-page RU/EN explanation with a dark theme toggle:
-
-- `site/index.html` — ECS world overview and an interactive workflow schematic:
-  click systems or storage nodes, step one system or a whole tick, and watch
-  reads/writes, live component values and the game model-system hand-off.
-- `site/world.html` — live ECS world playground with a 2.5D slice canvas,
-  entity inspector, message queue, position presets and engine trace.
-- `site/layers.html` — derived layer-band calculator and layer/mask filter toy.
-- `site/systems.html`, `site/data.html`, `site/game.html`, `site/faq.html` —
-  system order, ECS component/resource/message reference, engine/game boundary
-  and FAQ.
-
+`site/index.html` is a single interactive ECS schematic of the engine: click
+systems or storage nodes to inspect contracts, step one system or a whole tick,
+and watch read/write wires and live component values update. The page includes
+resource sliders, message buttons, RU/EN switching and a dark theme toggle.
 Open `site/index.html` directly or serve the folder:
 
 ```sh

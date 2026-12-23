@@ -68,42 +68,41 @@ pub fn testbench_input(
     let tuning = scenario::tuning();
     let desired = direction.normalize_or_zero() * tuning.player_speed;
 
-    let mut snapshots: Vec<(Entity, u64, PhysicsBody)> = bodies
-        .iter_mut()
-        .map(|(entity, id, body)| (entity, id.0, body.clone()))
-        .collect();
-    snapshots.sort_by_key(|(_, id, _)| *id);
-
-    for (entity, id, body) in snapshots.iter_mut() {
-        if *id == scenario::PLAYER_ID {
-            let delta = desired - body.velocity;
-            body.velocity += delta.clamp_length_max(tuning.player_accel * dt);
-            if let Ok((_, _, mut component)) = bodies.get_mut(*entity) {
-                component.velocity = body.velocity;
-            }
+    let mut player_state = None;
+    for (_, id, mut body) in bodies.iter_mut() {
+        if id.0 != scenario::PLAYER_ID {
+            continue;
+        }
+        let delta = desired - body.velocity;
+        body.velocity += delta.clamp_length_max(tuning.player_accel * dt);
+        if player_state.is_none() {
+            player_state = Some((
+                body.position,
+                body.layer,
+                body.foot_y,
+                body.height,
+                body.filter(),
+            ));
         }
     }
-
-    let Some(player) = snapshots
-        .iter()
-        .find(|(_, id, _)| *id == scenario::PLAYER_ID)
-        .map(|(_, _, body)| body.clone())
+    let Some((player_position, player_layer, player_foot_y, player_height, player_filter)) =
+        player_state
     else {
         return;
     };
 
     if keys.just_pressed(KeyCode::Space) {
         explosions.write(Explode::new(
-            player.position,
+            player_position,
             tuning.explosion_radius,
             tuning.explosion_strength * 0.83,
-            player.layer,
-            VerticalInterval::new(player.foot_y, player.foot_y + player.height),
+            player_layer,
+            VerticalInterval::new(player_foot_y, player_foot_y + player_height),
         ));
         logging::info!(
             "testbench explosion requested at {:?} on layer {:?}",
-            player.position,
-            player.layer
+            player_position,
+            player_layer
         );
     }
     if keys.just_pressed(KeyCode::KeyQ) {
@@ -111,17 +110,17 @@ pub fn testbench_input(
             .union(LayerMask::from_layer(scenario::layer_upper()));
         explosions.write(
             Explode::new(
-                player.position,
+                player_position,
                 3.0,
                 8.0,
-                player.layer,
+                player_layer,
                 VerticalInterval::new(0.0, 4.5),
             )
             .with_layers(layers),
         );
         logging::info!(
             "testbench multi-layer upward strike at {:?} covering layers {}",
-            player.position,
+            player_position,
             layers.bits()
         );
     }
@@ -135,19 +134,24 @@ pub fn testbench_input(
         });
     }
     if keys.just_pressed(KeyCode::KeyE) {
+        let mut snapshots: Vec<(u64, PhysicsBody)> = bodies
+            .iter()
+            .map(|(_, id, body)| (id.0, body.clone()))
+            .collect();
+        snapshots.sort_by_key(|(id, _)| *id);
         let nearest = snapshots
             .iter()
-            .filter(|(_, id, body)| {
+            .filter(|(id, body)| {
                 *id != scenario::PLAYER_ID
                     && !body.kinematic
-                    && body.layer == player.layer
-                    && body.filter().interacts(player.filter())
+                    && body.layer == player_layer
+                    && body.filter().interacts(player_filter)
             })
-            .min_by_key(|(_, _, body)| {
-                (body.position.distance_squared(player.position) * 1000.0) as u64
+            .min_by_key(|(_, body)| {
+                (body.position.distance_squared(player_position) * 1000.0) as u64
             });
-        if let Some((_, id, body)) = nearest {
-            let dir = (body.position - player.position).normalize_or_zero();
+        if let Some((id, body)) = nearest {
+            let dir = (body.position - player_position).normalize_or_zero();
             let dir = if dir.length_squared() > 0.5 {
                 dir
             } else {

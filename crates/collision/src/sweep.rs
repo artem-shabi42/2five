@@ -35,7 +35,12 @@ pub fn sweep_circle_vs_obb(
         if local_disp.dot(Vec2::new(contact.normal.dot(ax), contact.normal.dot(ay))) >= 0.0 {
             return None;
         }
-        let point = center - contact.normal * radius;
+        let point = if obb.contains_point(center) {
+            let face_distance = (contact.depth - radius).max(0.0);
+            center + contact.normal * face_distance
+        } else {
+            center - contact.normal * radius
+        };
         return Some(SweepHit {
             toi: 0.0,
             point,
@@ -60,13 +65,7 @@ pub fn sweep_circle_vs_rect(
     displacement: Vec2,
     rect: &Rect,
 ) -> Option<SweepHit> {
-    let rel = center - rect.center;
-    let hit = sweep_local_rect(rel, radius, displacement, rect.half_extents)?;
-    Some(SweepHit {
-        toi: hit.toi,
-        point: hit.point + rect.center,
-        normal: hit.normal,
-    })
+    sweep_circle_vs_obb(center, radius, displacement, &rect.to_obb())
 }
 
 /// Sweep a moving circle against a stationary circle.
@@ -81,7 +80,13 @@ pub fn sweep_circle_vs_circle(
     let start = center - other_center;
     let c = start.length_squared() - radius_sum * radius_sum;
     if c <= 0.0 {
-        let normal = start.normalize_or_zero();
+        let normal = if start.length_squared() > 1.0e-12 {
+            start.normalize()
+        } else if displacement.length_squared() > 1.0e-12 {
+            -displacement.normalize()
+        } else {
+            Vec2::X
+        };
         if displacement.dot(normal) >= 0.0 {
             return None;
         }

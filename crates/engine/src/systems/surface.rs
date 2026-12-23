@@ -15,7 +15,7 @@ fn clamped_dt(dt: f32, settings: &PhysicsSettings) -> f32 {
 /// changes `PhysicsBody.velocity` directly using the current `SurfaceState`
 /// material, so the next movement step uses the slowed velocity.
 pub fn apply_surface_forces(
-    mut query: Query<(Entity, &StableId, &mut PhysicsBody, &SurfaceState)>,
+    mut query: Query<(&StableId, &mut PhysicsBody, &SurfaceState)>,
     time: Res<Time<Fixed>>,
     settings: Res<PhysicsSettings>,
 ) {
@@ -23,13 +23,8 @@ pub fn apply_surface_forces(
     if dt <= 0.0 {
         return;
     }
-    let mut entries: Vec<(Entity, u64, PhysicsBody, SurfaceState)> = query
-        .iter_mut()
-        .map(|(entity, id, body, state)| (entity, id.0, body.clone(), state.clone()))
-        .collect();
-    entries.sort_by_key(|(_, id, _, _)| *id);
 
-    for (entity, id, mut body, state) in entries {
+    for (id, mut body, state) in &mut query {
         if !body.grounded || !state.grounded {
             continue;
         }
@@ -44,11 +39,8 @@ pub fn apply_surface_forces(
         if (body.velocity - before).length_squared() > 1.0e-12 {
             debug!(
                 "surface id={} material={:?} velocity {:?} -> {:?}",
-                id, state.material, before, body.velocity
+                id.0, state.material, before, body.velocity
             );
-        }
-        if let Ok((_, _, mut component, _)) = query.get_mut(entity) {
-            component.velocity = body.velocity;
         }
     }
 }

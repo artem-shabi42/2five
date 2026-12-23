@@ -107,9 +107,28 @@ fn area_contains_checks_rect_and_obb() {
 }
 
 #[test]
+#[should_panic(expected = "add_stairs: width must be positive")]
+fn add_stairs_rejects_invalid_width() {
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(layer(0), 0.0));
+    add_stairs(
+        &mut field,
+        layer(0),
+        Vec2::new(0.0, 0.0),
+        Vec2::new(2.0, 0.0),
+        0.0,
+        0.0,
+        2.0,
+        2,
+        10,
+    );
+}
+
+#[test]
 fn stair_validation_errors_are_explicit() {
     assert!(validate_stairs(0, 1.0).is_err());
     assert_eq!(validate_stairs(1, 0.0), Err(HeightError::InvalidWidth));
+    assert_eq!(validate_stairs(1, -0.5), Err(HeightError::InvalidWidth));
 }
 
 #[test]

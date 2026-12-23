@@ -57,7 +57,9 @@ pub fn add_stairs(
     priority: i32,
 ) -> Vec<usize> {
     let steps = steps.max(1);
-    debug_assert!(crate::validate_stairs(steps, width).is_ok());
+    if let Err(error) = crate::validate_stairs(steps, width) {
+        panic!("add_stairs: {error}");
+    }
     let delta = end - start;
     let length = delta.length().max(1.0e-4);
     let rotation = delta.y.atan2(delta.x);

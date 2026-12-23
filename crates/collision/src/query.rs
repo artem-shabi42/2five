@@ -105,7 +105,11 @@ impl Collider {
         }
     }
 
-    /// Circle-vs-circle contact filtered by layer before geometry.
+    /// Circle-vs-collider contact filtered by layer before geometry.
+    ///
+    /// The returned normal points from the query circle toward the collider,
+    /// matching [`circle_circle_contact`], and `depth` is positive while
+    /// overlapping.
     pub fn circle_contact(
         &self,
         center: Vec2,
@@ -120,9 +124,19 @@ impl Collider {
                 circle_circle_contact(center, radius, circle.center, circle.radius)
             }
             ColliderShape::Rect(rect) => {
-                crate::overlap::circle_obb_contact(center, radius, &rect.to_obb())
+                let contact = crate::overlap::circle_obb_contact(center, radius, &rect.to_obb())?;
+                Some(crate::circle::CircleContact {
+                    normal: -contact.normal,
+                    depth: contact.depth,
+                })
             }
-            ColliderShape::Obb(obb) => crate::overlap::circle_obb_contact(center, radius, &obb),
+            ColliderShape::Obb(obb) => {
+                let contact = crate::overlap::circle_obb_contact(center, radius, &obb)?;
+                Some(crate::circle::CircleContact {
+                    normal: -contact.normal,
+                    depth: contact.depth,
+                })
+            }
         }
     }
 }

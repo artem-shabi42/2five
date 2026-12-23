@@ -129,7 +129,7 @@ pub fn move_circle_sliding_with_step_up(
         if remaining.length_squared() < 1.0e-12 {
             break;
         }
-        let mut earliest: Option<(f32, PrismId, collision::SweepHit, &StaticPrism)> = None;
+        let mut earliest: Option<(f32, PrismId, collision::SweepHit)> = None;
         for prism in prisms {
             if !prism_blocks(prism, filter, interval, step_up) {
                 continue;
@@ -140,21 +140,20 @@ pub fn move_circle_sliding_with_step_up(
             };
             let better = match earliest {
                 None => true,
-                Some((best_toi, best_id, _, _)) => {
+                Some((best_toi, best_id, _)) => {
                     hit.toi < best_toi - 1.0e-6
                         || ((hit.toi - best_toi).abs() <= 1.0e-6 && prism.id < best_id)
                 }
             };
             if better {
-                earliest = Some((hit.toi, prism.id, hit, prism));
+                earliest = Some((hit.toi, prism.id, hit));
             }
         }
 
-        let Some((toi, prism_id, hit, prism)) = earliest else {
+        let Some((toi, prism_id, hit)) = earliest else {
             position += remaining;
             break;
         };
-        let _ = prism;
 
         let toi = toi.clamp(0.0, 1.0);
         position += remaining * toi;

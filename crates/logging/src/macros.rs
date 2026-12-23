@@ -9,12 +9,15 @@ macro_rules! debug {
     }};
 }
 
-/// Release-build no-op that still references its arguments.
+/// Release-build no-op that still type-checks its arguments without
+/// evaluating them.
 #[cfg(not(debug_assertions))]
 #[macro_export]
 macro_rules! debug {
     ($($arg:tt)*) => {{
-        let _ = format_args!($($arg)*);
+        if false {
+            eprintln!("[DEBUG] {}", format_args!($($arg)*));
+        }
     }};
 }
 

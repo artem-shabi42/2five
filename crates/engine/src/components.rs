@@ -4,7 +4,7 @@ use bevy::prelude::Component;
 use collision::{LayerFilter, LayerId, LayerMask};
 use dynamics::{BodyId, DynamicBody, StaticPrism};
 use glam::Vec2;
-use height::{SurfaceMaterial, VerticalInterval};
+use height::{LayerBands, SurfaceMaterial, VerticalInterval};
 
 /// Stable deterministic id assigned to spawned bodies.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -162,6 +162,24 @@ impl PhysicsBody {
             filter.layer = self.layer;
         }
         filter
+    }
+
+    /// Layers this body can interact with for support and gravity queries:
+    /// its membership and active primary layer, limited by its interaction
+    /// mask. An explicitly empty mask therefore matches no layer.
+    pub(crate) fn interaction_layers(&self) -> LayerMask {
+        self.layers.union(self.layer.bit()).intersection(self.mask)
+    }
+
+    /// Refresh membership from the configured layer bands or an explicit
+    /// override and keep the primary layer inside the membership.
+    pub(crate) fn refresh_membership(&mut self, bands: &LayerBands) {
+        self.layers = self
+            .layers_override
+            .unwrap_or_else(|| bands.layers_for_interval(&self.interval()));
+        if !self.layers.contains(self.layer) {
+            self.layer = self.layers.first_layer();
+        }
     }
 
     pub fn interval(&self) -> VerticalInterval {

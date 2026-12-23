@@ -39,10 +39,8 @@ pub fn write_back(
     entries: &[BodyEntry],
     simulated: &[DynamicBody],
 ) {
-    for entry in entries {
-        let Some(body) = simulated.iter().find(|body| body.id.0 == entry.stable_id) else {
-            continue;
-        };
+    debug_assert_eq!(entries.len(), simulated.len());
+    for (entry, body) in entries.iter().zip(simulated.iter()) {
         if let Ok((_, _, mut component)) = query.get_mut(entry.entity) {
             component.write_from_dynamic(body);
         }

@@ -14,7 +14,7 @@ pub const PLAYER_ID: u64 = 1;
 pub const GROUND: u32 = 0;
 pub const UPPER: u32 = 1;
 
-/// Tunable scenario parameters loaded from optional RON config text.
+/// Tunable scenario parameters with built-in defaults.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct ScenarioTuning {
     pub player_speed: f32,
@@ -34,12 +34,9 @@ impl Default for ScenarioTuning {
     }
 }
 
-const DEFAULT_TUNING_RON: &str =
-    "(player_speed: 4.5, player_accel: 60.0, explosion_radius: 4.0, explosion_strength: 12.0)";
-
-/// Parse the built-in RON tuning snippet, falling back to defaults.
+/// Return the scenario tuning defaults.
 pub fn tuning() -> ScenarioTuning {
-    ron::from_str(DEFAULT_TUNING_RON).unwrap_or_default()
+    ScenarioTuning::default()
 }
 
 pub fn layer_ground() -> LayerId {

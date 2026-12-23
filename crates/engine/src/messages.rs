@@ -79,7 +79,7 @@ impl SpawnBody {
     }
 
     pub fn with_damping(mut self, damping: f32) -> Self {
-        self.damping = damping;
+        self.damping = damping.max(0.0);
         self
     }
 

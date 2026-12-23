@@ -177,6 +177,6 @@ impl LayerFilter {
     /// by both interaction masks.
     pub const fn interacts(self, other: Self) -> bool {
         let common = self.layers.0 & other.layers.0;
-        common != 0 && (common & self.mask.0) != 0 && (common & other.mask.0) != 0
+        (common & self.mask.0 & other.mask.0) != 0
     }
 }

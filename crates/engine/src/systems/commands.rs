@@ -8,12 +8,14 @@ use bevy::prelude::*;
 use collision::{LayerFilter, LayerMask};
 use dynamics::{Explosion, PrismId, StaticPrism};
 use glam::Vec2;
+use height::LayerBands;
 use logging::{debug, warn};
 
 pub fn apply_spawn_bodies(
     mut commands: Commands,
     mut reader: MessageReader<SpawnBody>,
     mut next_id: ResMut<NextStableId>,
+    heights: Res<HeightMap>,
     settings: Res<PhysicsSettings>,
 ) {
     let bands = settings.layer_bands();
@@ -39,17 +41,16 @@ pub fn apply_spawn_bodies(
         body.velocity = request.velocity;
         body.mass = request.mass.max(1.0e-6);
         body.foot_y = request.foot_y;
-        body.damping = request.damping;
+        body.damping = request.damping.max(0.0);
         body.grounded = request.grounded;
         body.mask = request.mask.unwrap_or(LayerMask::ALL);
-        if let Some(layers) = request.layers {
-            body.layers = layers;
-            body.layers_override = Some(layers);
-        } else {
-            body.layers = bands.layers_for_interval(&body.interval());
-        }
+        body.layers_override = request.layers;
+        body.refresh_membership(&bands);
         let layers = body.layers;
-        let state = SurfaceState::from_body(&body);
+        let mut state = SurfaceState::from_body(&body);
+        if body.grounded {
+            state.material = heights.0.surface_material(body.layer, body.position);
+        }
         let mut entity = commands.spawn((StableId(id), body, state));
         if request.gravity {
             entity.insert(Gravity);
@@ -95,8 +96,10 @@ pub fn apply_spawn_prisms(
 pub fn apply_moves(
     mut reader: MessageReader<MoveBody>,
     heights: Res<HeightMap>,
+    settings: Res<PhysicsSettings>,
     mut query: Query<(Entity, &StableId, &mut PhysicsBody)>,
 ) {
+    let bands = settings.layer_bands();
     for request in reader.read() {
         let Some(entity) = resolve_body_entity(&mut query, request.body) else {
             warn!("move target {:?} not found", request.body);
@@ -112,6 +115,7 @@ pub fn apply_moves(
         body.foot_y = foot_y;
         body.vertical_velocity = 0.0;
         body.grounded = true;
+        refresh_move_membership(&mut body, &bands);
         if request.clear_velocity {
             body.velocity = Vec2::ZERO;
         }
@@ -122,11 +126,22 @@ pub fn apply_moves(
     }
 }
 
+/// MoveBody never changes the primary layer, so keep that layer in the
+/// refreshed membership even when a new foot height falls in another band.
+fn refresh_move_membership(body: &mut PhysicsBody, bands: &LayerBands) {
+    body.layers = body
+        .layers_override
+        .unwrap_or_else(|| bands.layers_for_interval(&body.interval()))
+        .union(body.layer.bit());
+}
+
 pub fn apply_layer_transitions(
     mut reader: MessageReader<TransitionLayer>,
     heights: Res<HeightMap>,
+    settings: Res<PhysicsSettings>,
     mut query: Query<(Entity, &StableId, &mut PhysicsBody)>,
 ) {
+    let bands = settings.layer_bands();
     for request in reader.read() {
         let Some(entity) = resolve_body_entity(&mut query, request.body) else {
             warn!("layer transition target {:?} not found", request.body);
@@ -142,21 +157,28 @@ pub fn apply_layer_transitions(
             .unwrap_or_else(|| heights.0.height_at(request.target_layer, target_position));
         body.position = target_position;
         body.layer = request.target_layer;
-        if body.layers == old_layer.bit() {
-            body.layers = request.target_layer.bit();
-            if body.mask == old_layer.bit() {
-                body.mask = request.target_layer.bit();
-            }
-        }
         body.foot_y = target_y;
+        // Explicit transitions replace any stale multi-layer override with
+        // membership derived from the new interval on the target layer.
+        body.layers_override = None;
+        body.layers = bands
+            .layers_for_interval(&body.interval())
+            .union(request.target_layer.bit());
+        if body.mask == old_layer.bit() {
+            body.mask = request.target_layer.bit();
+        }
         body.vertical_velocity = 0.0;
         body.grounded = true;
         if request.clear_velocity {
             body.velocity = Vec2::ZERO;
         }
         debug!(
-            "transitioned body id={} from={:?} to={:?} pos={:?}",
-            id.0, old_layer, request.target_layer, body.position
+            "transitioned body id={} from={:?} to={:?} layers={} pos={:?}",
+            id.0,
+            old_layer,
+            request.target_layer,
+            body.layers.bits(),
+            body.position
         );
     }
 }

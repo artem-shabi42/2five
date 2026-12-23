@@ -1,6 +1,7 @@
 use collision::{
-    query_cast_ray, query_overlap_circle, sweep_circle_vs_obb, sweep_circle_vs_rect, Aabb,
-    Collider, LayerFilter, LayerId, LayerMask, Obb, Ray, Rect, SpatialHash,
+    query_cast_ray, query_overlap_circle, sweep_circle_vs_circle, sweep_circle_vs_obb,
+    sweep_circle_vs_rect, Aabb, Collider, LayerFilter, LayerId, LayerMask, Obb, Ray, Rect,
+    SpatialHash,
 };
 use glam::Vec2;
 
@@ -29,6 +30,72 @@ fn swept_circle_handles_rotated_obb() {
     assert!(hit.toi > 0.0 && hit.toi < 1.0);
     assert!(hit.normal.dot(displacement) < 0.0);
     assert!(!obb.contains_point(start + displacement * hit.toi));
+}
+
+#[test]
+fn swept_circle_vs_rect_reports_initial_overlap_when_moving_inward() {
+    let rect = Rect::new(Vec2::ZERO, Vec2::new(1.0, 1.0));
+    let hit = sweep_circle_vs_rect(Vec2::new(-1.4, 0.0), 0.5, Vec2::new(1.0, 0.0), &rect)
+        .expect("initial overlap hit");
+    assert_eq!(hit.toi, 0.0);
+    assert!((hit.normal - Vec2::NEG_X).length() < 1.0e-5);
+    assert!(sweep_circle_vs_rect(Vec2::new(-1.4, 0.0), 0.5, Vec2::new(-1.0, 0.0), &rect).is_none());
+}
+
+#[test]
+fn swept_circle_vs_circle_coincident_centers_uses_displacement_fallback() {
+    let hit = sweep_circle_vs_circle(Vec2::ZERO, 1.0, Vec2::new(1.0, 0.0), Vec2::ZERO, 1.0)
+        .expect("coincident hit");
+    assert_eq!(hit.toi, 0.0);
+    assert!((hit.normal - Vec2::NEG_X).length() < 1.0e-5);
+    assert!((hit.point - Vec2::NEG_X).length() < 1.0e-5);
+    assert!(sweep_circle_vs_circle(Vec2::ZERO, 1.0, Vec2::ZERO, Vec2::ZERO, 1.0).is_none());
+}
+
+#[test]
+fn swept_circle_vs_obb_initial_overlap_point_uses_nearest_face_inside_box() {
+    let obb = Obb::new(Vec2::ZERO, Vec2::new(2.0, 1.0), 0.0);
+    let hit = sweep_circle_vs_obb(Vec2::new(0.5, 0.2), 0.5, Vec2::new(0.0, -1.0), &obb)
+        .expect("inside initial overlap hit");
+    assert_eq!(hit.toi, 0.0);
+    assert!((hit.normal - Vec2::Y).length() < 1.0e-5);
+    assert!((hit.point - Vec2::new(0.5, 1.0)).length() < 1.0e-5);
+
+    let outside = sweep_circle_vs_obb(Vec2::new(-2.4, 0.0), 0.5, Vec2::new(1.0, 0.0), &obb)
+        .expect("outside initial overlap hit");
+    assert_eq!(outside.toi, 0.0);
+    assert!((outside.normal - Vec2::NEG_X).length() < 1.0e-5);
+    assert!((outside.point - Vec2::new(-1.9, 0.0)).length() < 1.0e-5);
+}
+
+#[test]
+fn collider_circle_contact_normal_points_from_query_circle_to_collider() {
+    let filter = layer(0);
+    let query_center = Vec2::new(-1.5, 0.0);
+    let query_radius = 1.0;
+
+    let circle = Collider::circle(Vec2::ZERO, 1.0, filter);
+    let contact = circle
+        .circle_contact(query_center, query_radius, filter)
+        .expect("circle overlap");
+    assert!((contact.normal - Vec2::X).length() < 1.0e-5);
+    assert!((contact.depth - 0.5).abs() < 1.0e-5);
+
+    let rect = Collider::rect(Rect::new(Vec2::ZERO, Vec2::new(1.0, 1.0)), filter);
+    let contact = rect
+        .circle_contact(query_center, query_radius, filter)
+        .expect("rect overlap");
+    assert!((contact.normal - Vec2::X).length() < 1.0e-5);
+    assert!((contact.depth - 0.5).abs() < 1.0e-5);
+
+    let obb = Obb::new(Vec2::ZERO, Vec2::new(1.0, 1.0), 0.5);
+    let (axis_x, _) = obb.axes();
+    let collider = Collider::obb(obb, filter);
+    let contact = collider
+        .circle_contact(-axis_x * 1.5, query_radius, filter)
+        .expect("obb overlap");
+    assert!((contact.normal - axis_x).length() < 1.0e-5);
+    assert!((contact.depth - 0.5).abs() < 1.0e-5);
 }
 
 #[test]

@@ -63,15 +63,9 @@ fn smoke_script(
         ));
     }
 
-    let mut snapshots: Vec<(Entity, u64, PhysicsBody)> = bodies
+    let Some((_, _, mut player)) = bodies
         .iter_mut()
-        .map(|(entity, id, body)| (entity, id.0, body.clone()))
-        .collect();
-    snapshots.sort_by_key(|(_, id, _)| *id);
-    let Some((player_entity, _, player)) = snapshots
-        .iter()
-        .find(|(_, id, _)| *id == scenario::PLAYER_ID)
-        .cloned()
+        .find(|(_, id, _)| id.0 == scenario::PLAYER_ID)
     else {
         return;
     };
@@ -91,12 +85,8 @@ fn smoke_script(
             Vec2::X * tuning.player_speed
         }
     };
-    let mut player = player;
     let delta = desired - player.velocity;
     player.velocity += delta.clamp_length_max(tuning.player_accel * dt);
-    if let Ok((_, _, mut component)) = bodies.get_mut(player_entity) {
-        component.velocity = player.velocity;
-    }
 }
 
 fn build_smoke_app() -> App {

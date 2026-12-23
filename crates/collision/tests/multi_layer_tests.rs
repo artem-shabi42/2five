@@ -26,6 +26,14 @@ fn multi_layer_filter_interacts_on_shared_allowed_layers() {
 }
 
 #[test]
+fn multi_layer_filters_require_a_shared_allowed_layer() {
+    let a = LayerFilter::from_layers(both_0_1(), LayerMask::from_layer(LayerId::new(0)));
+    let b = LayerFilter::from_layers(both_0_1(), LayerMask::from_layer(LayerId::new(1)));
+    assert!(!a.interacts(b));
+    assert!(!b.interacts(a));
+}
+
+#[test]
 fn multi_layer_overlap_and_ray_queries_hit_all_covered_layers() {
     let colliders = vec![
         Collider::circle(Vec2::ZERO, 1.0, layer(0)),

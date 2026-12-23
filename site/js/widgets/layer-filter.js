@@ -4,28 +4,27 @@
     aL: [true, false, false, false],
     aM: [true, false, false, false],
     bL: [false, true, false, false],
-    bM: [false, true, false, false]
+    bM: [false, true, false, false],
   };
   const presets = {
     separate: {
       aL: [true, false, false, false], aM: [true, false, false, false],
-      bL: [false, true, false, false], bM: [false, true, false, false]
+      bL: [false, true, false, false], bM: [false, true, false, false],
     },
     sword: {
       aL: [true, true, false, false], aM: [true, true, false, false],
-      bL: [false, true, false, false], bM: [false, true, false, false]
+      bL: [false, true, false, false], bM: [false, true, false, false],
     },
     blocked: {
       aL: [true, true, false, false], aM: [true, false, false, false],
-      bL: [false, true, false, false], bM: [false, true, false, false]
-    }
+      bL: [false, true, false, false], bM: [false, true, false, false],
+    },
   };
-
   let rows;
   let result;
 
   function makeButton(object, kind, index) {
-    const t = window.TwoFive.t;
+    const t = window.TwoFive.i18n.t;
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "bit-btn";
@@ -46,7 +45,7 @@
 
   function render() {
     if (!rows || !result) return;
-    const t = window.TwoFive.t;
+    const t = window.TwoFive.i18n.t;
     rows.textContent = "";
     for (let i = 0; i < COUNT; i++) {
       const row = document.createElement("div");
@@ -57,15 +56,12 @@
       const group = document.createElement("div");
       group.className = "toggle-group";
       group.append(
-        makeButton("a", "L", i),
-        makeButton("a", "M", i),
-        makeButton("b", "L", i),
-        makeButton("b", "M", i)
+        makeButton("a", "L", i), makeButton("a", "M", i),
+        makeButton("b", "L", i), makeButton("b", "M", i)
       );
       row.append(name, group);
       rows.append(row);
     }
-
     const commonMembership = [];
     const allowed = [];
     for (let i = 0; i < COUNT; i++) {
@@ -92,7 +88,6 @@
     rows = document.getElementById("layer-rows");
     result = document.getElementById("layer-result");
     if (!rows || !result) return;
-
     rows.addEventListener("click", (event) => {
       const btn = event.target.closest(".bit-btn");
       if (!btn) return;
@@ -105,21 +100,18 @@
       state[key][index] = !state[key][index];
       render();
     });
-
     document.querySelectorAll("[data-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const preset = presets[btn.dataset.preset];
         if (!preset) return;
-        const copy = JSON.parse(JSON.stringify(preset));
-        Object.keys(state).forEach((key) => { state[key] = copy[key].slice(); });
+        Object.keys(state).forEach((key) => { state[key] = preset[key].slice(); });
         render();
       });
     });
-
-    window.TwoFive.onLangChange(render);
+    window.TwoFive.i18n.onChange(render);
     render();
   }
 
-  window.TwoFive = window.TwoFive || {};
-  window.TwoFive.initLayersDemo = init;
+  window.TwoFive.widgets = window.TwoFive.widgets || {};
+  window.TwoFive.widgets.layerFilter = { init };
 })();

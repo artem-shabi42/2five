@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2five — движок и игра</title>
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body data-page="game" data-title-key="titleGame">
+  <header id="site-header"></header>
+  <div class="page">
+    <aside id="site-toc"></aside>
+    <main class="content">
+      <h1 data-i18n="hGame"></h1>
+      <p class="lead" data-i18n="gameP1"></p>
+
+      <div class="two-col">
+        <div class="plain-card">
+          <h3 data-i18n="engineOwnsTitle"></h3>
+          <ul class="plain-list">
+            <li data-i18n="engineOwns1"></li>
+            <li data-i18n="engineOwns2"></li>
+            <li data-i18n="engineOwns3"></li>
+            <li data-i18n="engineOwns4"></li>
+          </ul>
+        </div>
+        <div class="plain-card">
+          <h3 data-i18n="gameOwnsTitle"></h3>
+          <ul class="plain-list">
+            <li data-i18n="gameOwns1"></li>
+            <li data-i18n="gameOwns2"></li>
+            <li data-i18n="gameOwns3"></li>
+            <li data-i18n="gameOwns4"></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="code-grid">
+        <article class="data-card">
+          <h3 data-i18n="gameInputTitle"></h3>
+          <p data-i18n="gameInputText"></p>
+          <pre class="code"><code>fn player_input(
+    keys: Res&lt;ButtonInput&lt;KeyCode&gt;&gt;,
+    time: Res&lt;Time&lt;Fixed&gt;&gt;,
+    mut q: Query&lt;&amp;mut PhysicsBody, With&lt;Player&gt;&gt;,
+) {
+    let dir = read_dir(&amp;keys);
+    for mut body in &amp;mut q {
+        // The game decides how to change velocity.
+        body.velocity += dir * ACCEL * dt;
+    }
+}
+
+app.add_systems(
+    FixedUpdate,
+    player_input.in_set(PhysicsSet::Input),
+);</code></pre>
+        </article>
+        <article class="data-card">
+          <h3 data-i18n="gameModelTitle"></h3>
+          <p data-i18n="gameModelText"></p>
+          <pre class="code"><code>fn place_models(
+    mut q: Query&lt;(
+        &amp;PhysicsBody,
+        &amp;SurfaceState,
+        &amp;mut Transform,
+    )&gt;,
+) {
+    for (body, surface, mut tf) in &amp;mut q {
+        let y = surface.visual_y + body.height * 0.5;
+        tf.translation = Vec3::new(
+            body.position.x, y, body.position.y,
+        );
+    }
+}</code></pre>
+        </article>
+        <article class="data-card wide">
+          <h3 data-i18n="gameSpawnTitle"></h3>
+          <p data-i18n="gameSpawnText"></p>
+          <pre class="code"><code>world.write_message(
+    SpawnBody::dynamic(pos, radius, height, mass, LayerId::new(0))
+        .with_foot_y(0.0)
+        .with_gravity(),
+);
+
+// World configuration before physics starts.
+app.insert_resource(PhysicsSettings {
+    step_up: 0.5,
+    step_down: 0.5,
+    gravity: 20.0,
+    layer_height: 2.0,
+    layer_count: 2,
+    ..default()
+});</code></pre>
+        </article>
+      </div>
+      <p class="note small" data-i18n="gameRuleNote"></p>
+    </main>
+  </div>
+  <footer id="site-footer"></footer>
+
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/i18n/common.js"></script>
+  <script src="js/i18n/game.js"></script>
+  <script src="js/pages/static.js"></script>
+</body>
+</html>

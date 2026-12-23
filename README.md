@@ -86,9 +86,19 @@ just smoke        # cargo run -p testbench -- --smoke
 
 ## Interactive site
 
-`site/index.html` is a self-contained, plain-language explanation page with live
-RU/EN switching, a layer/mask playground and an interactive stairs explanation. Open it
-directly or serve the folder:
+`site/` is a small multi-page RU/EN explanation with a dark theme toggle:
+
+- `site/index.html` — ECS world overview and an interactive workflow schematic:
+  click systems or storage nodes, step one system or a whole tick, and watch
+  reads/writes, live component values and the game model-system hand-off.
+- `site/world.html` — live ECS world playground with a 2.5D slice canvas,
+  entity inspector, message queue, position presets and engine trace.
+- `site/layers.html` — derived layer-band calculator and layer/mask filter toy.
+- `site/systems.html`, `site/data.html`, `site/game.html`, `site/faq.html` —
+  system order, ECS component/resource/message reference, engine/game boundary
+  and FAQ.
+
+Open `site/index.html` directly or serve the folder:
 
 ```sh
 python3 -m http.server -d site 8000

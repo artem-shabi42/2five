@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2five — живой ECS-мир</title>
+  <script src="js/core/theme.js"></script>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/world.css">
+</head>
+<body data-page="world" data-title-key="titleWorld">
+  <header id="site-header"></header>
+  <div class="page">
+    <aside id="site-toc"></aside>
+    <main class="content">
+      <h1 data-i18n="hWorld"></h1>
+      <p class="lead" data-i18n="worldP1"></p>
+      <p data-i18n="worldP2"></p>
+      <p class="hint" data-i18n="worldHint"></p>
+
+      <div class="interactive world-playground">
+        <div class="world-toolbar">
+          <div class="btn-row">
+            <button type="button" id="world-play" class="primary" data-i18n="play"></button>
+            <button type="button" id="world-step-tick" data-i18n="stepTick"></button>
+            <button type="button" id="world-step-system" data-i18n="stepSystem"></button>
+            <button type="button" id="world-reset" data-i18n="reset"></button>
+          </div>
+          <div class="world-status">
+            <span id="world-tick" class="status-pill"></span>
+            <span id="world-next-system" class="status-pill subtle"></span>
+          </div>
+        </div>
+
+        <div class="pipeline-head">
+          <strong data-i18n="pipelineTitle"></strong>
+        </div>
+        <div id="system-pipeline" class="system-pipeline"></div>
+        <div id="system-detail" class="system-detail"></div>
+
+        <div class="world-stage">
+          <canvas id="world-canvas" width="1000" height="430"></canvas>
+          <div class="legend">
+            <span><i class="legend-swatch swatch-collider"></i><span data-i18n="legendCollider"></span></span>
+            <span><i class="legend-swatch swatch-model"></i><span data-i18n="legendModel"></span></span>
+            <span><i class="legend-swatch swatch-gravity"></i><span data-i18n="legendGravity"></span></span>
+            <span><i class="legend-swatch swatch-bump"></i><span data-i18n="legendBump"></span></span>
+            <span><i class="legend-swatch swatch-band"></i><span data-i18n="legendBands"></span></span>
+          </div>
+          <div class="entity-chips-head"><strong data-i18n="entitiesTitle"></strong></div>
+          <div id="entity-chips" class="entity-chips"></div>
+        </div>
+
+        <div class="world-panels">
+          <aside class="panel-card inspector">
+            <h3 data-i18n="inspectorTitle"></h3>
+            <p class="hint" data-i18n="inspectorHint"></p>
+            <div id="entity-inspector"></div>
+          </aside>
+
+          <div class="panel-card">
+            <h3 data-i18n="inputControlsTitle"></h3>
+            <p class="small" data-i18n="inputHelp"></p>
+            <div class="btn-row">
+              <button type="button" id="input-minus" data-i18n="inputVelMinus"></button>
+              <button type="button" id="input-plus" data-i18n="inputVelPlus"></button>
+              <button type="button" id="input-stop" data-i18n="inputStop"></button>
+            </div>
+            <p class="hint" data-i18n="inputHint"></p>
+
+            <h3 data-i18n="messagesTitle"></h3>
+            <p class="small" data-i18n="messagesHelp"></p>
+            <div class="btn-row">
+              <button type="button" id="msg-impulse" data-i18n="messageImpulse"></button>
+            </div>
+            <div id="message-queue" class="message-queue"></div>
+
+            <h3 data-i18n="presetsTitle"></h3>
+            <div class="btn-row wrap">
+              <button type="button" data-preset-spot="ground" data-i18n="presetGround"></button>
+              <button type="button" data-preset-spot="ice" data-i18n="presetIce"></button>
+              <button type="button" data-preset-spot="bush" data-i18n="presetBush"></button>
+              <button type="button" data-preset-spot="bump" data-i18n="presetBump"></button>
+              <button type="button" data-preset-spot="stairs" data-i18n="presetStairs"></button>
+              <button type="button" data-preset-spot="platform" data-i18n="presetPlatform"></button>
+              <button type="button" data-preset-spot="air" data-i18n="presetAir"></button>
+            </div>
+            <p class="hint" data-i18n="presetHint"></p>
+          </div>
+
+          <div class="panel-card">
+            <h3 data-i18n="resourcesTitle"></h3>
+            <div class="setting-row">
+              <label for="setting-gravity"><span data-i18n="settingGravity"></span> <output id="setting-gravity-out">20.0</output></label>
+              <input id="setting-gravity" type="range" min="0" max="30" step="0.5" value="20">
+            </div>
+            <div class="setting-row">
+              <label for="setting-step-up"><span data-i18n="settingStepUp"></span> <output id="setting-step-up-out">0.50</output></label>
+              <input id="setting-step-up" type="range" min="0" max="1.2" step="0.05" value="0.5">
+            </div>
+            <div class="setting-row">
+              <label for="setting-step-down"><span data-i18n="settingStepDown"></span> <output id="setting-step-down-out">0.50</output></label>
+              <input id="setting-step-down" type="range" min="0" max="1.2" step="0.05" value="0.5">
+            </div>
+            <div class="setting-row static-row">
+              <label><span data-i18n="settingLayerHeight"></span> <output>2.0</output></label>
+            </div>
+
+            <h3 data-i18n="statsTitle"></h3>
+            <div class="stats-grid">
+              <div><span data-i18n="statsTick"></span><strong id="stat-ticks">0</strong></div>
+              <div><span data-i18n="statsCollisions"></span><strong id="stat-collisions">0</strong></div>
+              <div><span data-i18n="statsLandings"></span><strong id="stat-landings">0</strong></div>
+            </div>
+
+            <h3 data-i18n="heightMapTitle"></h3>
+            <div id="height-map-list" class="height-map-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <h3 data-i18n="logTitle"></h3>
+            <div id="trace-log" class="trace-log"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <footer id="site-footer"></footer>
+
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/shell.js"></script>
+  <script src="js/i18n/common.js"></script>
+  <script src="js/i18n/systems.js"></script>
+  <script src="js/i18n/world.js"></script>
+  <script src="js/model/field.js"></script>
+  <script src="js/model/world.js"></script>
+  <script src="js/model/systems-kinematic.js"></script>
+  <script src="js/model/systems-vertical.js"></script>
+  <script src="js/model/runtime.js"></script>
+  <script src="js/world/canvas.js"></script>
+  <script src="js/world/inspector.js"></script>
+  <script src="js/world/controls.js"></script>
+  <script src="js/world/pipeline.js"></script>
+  <script src="js/pages/world.js"></script>
+  <script src="js/pages/world-entry.js"></script>
+</body>
+</html>

@@ -144,6 +144,25 @@ fn explosion_falloff_and_layer_filtering() {
 }
 
 #[test]
+fn explosion_boundary_and_non_finite_radius_are_ignored() {
+    let mut bodies = vec![DynamicBody::dynamic(
+        BodyId(1),
+        Vec2::new(4.0, 0.0),
+        0.4,
+        1.0,
+        layer(0),
+        interval(0.0),
+    )];
+    let at_edge = Explosion::new(Vec2::ZERO, 4.0, 10.0, layer(0), interval(0.0));
+    assert!(apply_explosion(&mut bodies, &at_edge).is_empty());
+    assert_eq!(bodies[0].velocity, Vec2::ZERO);
+
+    let nan_radius = Explosion::new(Vec2::ZERO, f32::NAN, 10.0, layer(0), interval(0.0));
+    assert!(apply_explosion(&mut bodies, &nan_radius).is_empty());
+    assert_eq!(bodies[0].velocity, Vec2::ZERO);
+}
+
+#[test]
 fn deterministic_resolution_order_is_id_sorted() {
     let mut bodies_a = vec![
         DynamicBody::dynamic(

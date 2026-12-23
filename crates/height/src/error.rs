@@ -16,7 +16,7 @@ pub fn validate_stairs(steps: u32, width: f32) -> Result<(), HeightError> {
     if steps == 0 {
         return Err(HeightError::ZeroSteps);
     }
-    if width <= 0.0 {
+    if !width.is_finite() || width <= 0.0 {
         return Err(HeightError::InvalidWidth);
     }
     Ok(())

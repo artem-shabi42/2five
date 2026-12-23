@@ -207,6 +207,82 @@ fn move_keeps_primary_layer_membership_for_same_tick_movement() {
 }
 
 #[test]
+fn move_updates_surface_material_before_surface_forces() {
+    let mut app = new_app(2.0, 20.0);
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(LayerId(0), 0.0));
+    field.add_area(
+        HeightArea::flat(
+            AreaShape::Rect(Rect::new(Vec2::ZERO, Vec2::splat(100.0))),
+            LayerId(0),
+            0.0,
+            1,
+        )
+        .with_material(SurfaceMaterial::new(1.0, 0.0)),
+    );
+    field.add_area(
+        HeightArea::flat(
+            AreaShape::Rect(Rect::new(Vec2::new(5.0, 0.0), Vec2::splat(1.0))),
+            LayerId(0),
+            0.0,
+            10,
+        )
+        .with_material(SurfaceMaterial::frictionless()),
+    );
+    app.world_mut().resource_mut::<HeightMap>().0 = field;
+    app.world_mut().write_message(
+        SpawnBody::dynamic(Vec2::ZERO, 0.4, 1.5, 1.0, LayerId(0))
+            .with_foot_y(0.0)
+            .with_grounded(true)
+            .with_velocity(Vec2::new(10.0, 0.0)),
+    );
+    step(&mut app, 1);
+    let after_ground = body_by_id(&mut app, 1).velocity.x;
+    assert!(after_ground < 10.0, "ground friction must act");
+
+    app.world_mut().write_message(MoveBody {
+        body: BodyRef::StableId(1),
+        position: Vec2::new(5.0, 0.0),
+        foot_y: Some(0.0),
+        clear_velocity: false,
+    });
+    step(&mut app, 1);
+    let after_ice = body_by_id(&mut app, 1).velocity.x;
+    assert!(
+        (after_ice - after_ground).abs() < 1.0e-5,
+        "same-tick surface forces used stale material: before={after_ground} after={after_ice}"
+    );
+}
+
+#[test]
+fn transition_default_height_clamps_to_target_band() {
+    let mut app = new_app(2.0, 0.0);
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(LayerId(0), 0.0));
+    app.world_mut().resource_mut::<HeightMap>().0 = field;
+    app.world_mut().write_message(SpawnBody::kinematic(
+        Vec2::new(-0.5, 0.0),
+        0.4,
+        1.5,
+        LayerId(0),
+    ));
+    step(&mut app, 1);
+
+    app.world_mut().write_message(TransitionLayer {
+        body: BodyRef::StableId(1),
+        target_layer: LayerId(1),
+        position: Some(Vec2::new(3.0, 0.0)),
+        foot_y: None,
+        clear_velocity: true,
+    });
+    step(&mut app, 1);
+    let body = body_by_id(&mut app, 1);
+    assert_eq!(body.layer, LayerId(1));
+    assert!((body.foot_y - 2.0).abs() < 1.0e-5);
+    assert!(body.layers.contains(LayerId(1)));
+}
+
+#[test]
 fn spawn_clamps_negative_damping() {
     let request = SpawnBody::dynamic(Vec2::ZERO, 0.4, 1.5, 1.0, LayerId(0)).with_damping(-2.0);
     assert_eq!(request.damping, 0.0);

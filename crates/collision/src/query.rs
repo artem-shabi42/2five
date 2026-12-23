@@ -148,14 +148,12 @@ pub fn query_overlap_circle(
     radius: f32,
     filter: LayerFilter,
 ) -> Vec<usize> {
-    let mut hits: Vec<usize> = colliders
+    colliders
         .iter()
         .enumerate()
         .filter(|(_, collider)| collider.overlaps_circle(center, radius, filter))
         .map(|(index, _)| index)
-        .collect();
-    hits.sort_unstable();
-    hits
+        .collect()
 }
 
 /// Nearest ray hit among layer-eligible colliders. Ties prefer lower indices.

@@ -71,8 +71,11 @@ pub fn resolve_body_pairs(
                 let (left, right) = bodies.split_at_mut(j);
                 let a = &mut left[i];
                 let b = &mut right[0];
+                let can_move = a.inv_mass + b.inv_mass > 0.0;
                 if let Some(contact) = resolve_circle_pair(a, b, restitution) {
-                    any = true;
+                    if can_move {
+                        any = true;
+                    }
                     if iteration == 0 {
                         contacts.push(contact);
                     }

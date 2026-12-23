@@ -164,6 +164,67 @@ impl HeightField {
         self.areas.get(sample.area_index)
     }
 
+    /// Find the highest collision surface at or below `origin_y` on one layer
+    /// within `max_distance` downward.
+    fn support_on_layer(
+        &self,
+        layer: LayerId,
+        position: Vec2,
+        origin_y: f32,
+        max_distance: f32,
+    ) -> Option<Support> {
+        let mut best: Option<Support> = None;
+        for (index, area) in self.areas.iter().enumerate() {
+            if area.layer != layer || !area.is_collision() {
+                continue;
+            }
+            let Some(height) = area.height_at(position) else {
+                continue;
+            };
+            let distance = origin_y - height;
+            if distance < -1.0e-4 || distance > max_distance + 1.0e-4 {
+                continue;
+            }
+            let candidate = Support {
+                layer,
+                height,
+                distance,
+                priority: area.priority,
+                area_index: Some(index),
+                material: area.material,
+            };
+            let better = match best {
+                None => true,
+                Some(current) => {
+                    candidate.height > current.height + 1.0e-5
+                        || ((candidate.height - current.height).abs() <= 1.0e-5
+                            && candidate.priority > current.priority)
+                }
+            };
+            if better {
+                best = Some(candidate);
+            }
+        }
+        if best.is_none() {
+            let height = self.base_height(layer);
+            let distance = origin_y - height;
+            if !distance.is_nan()
+                && distance >= -1.0e-4
+                && distance <= max_distance + 1.0e-4
+            {
+                best = Some(Support {
+                    layer,
+                    height,
+                    distance,
+                    priority: 0,
+                    area_index: None,
+                    material: self.layer_material(layer),
+                });
+            }
+        }
+        best
+    }
+
     /// Find the highest surface at or below `origin_y` on any layer in
     /// `layers`, within `max_distance` downward.
     ///
@@ -176,27 +237,19 @@ impl HeightField {
         origin_y: f32,
         max_distance: f32,
     ) -> Option<Support> {
+        if origin_y.is_nan() || max_distance.is_nan() {
+            return None;
+        }
         let mut best: Option<Support> = None;
         let mut bits = layers.bits();
         while bits != 0 {
             let index = bits.trailing_zeros();
             bits &= bits - 1;
             let layer = LayerId(index);
-            let sample = self.sample(layer, position);
-            let height = sample
-                .map(|s| s.height)
-                .unwrap_or_else(|| self.base_height(layer));
-            let distance = origin_y - height;
-            if distance < -1.0e-4 || distance > max_distance + 1.0e-4 {
+            let Some(candidate) =
+                self.support_on_layer(layer, position, origin_y, max_distance)
+            else {
                 continue;
-            }
-            let candidate = Support {
-                layer,
-                height,
-                distance,
-                priority: sample.map_or(0, |s| s.priority),
-                area_index: sample.map(|s| s.area_index),
-                material: sample.map_or_else(|| self.layer_material(layer), |s| s.material),
             };
             let better = match best {
                 None => true,

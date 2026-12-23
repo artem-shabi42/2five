@@ -60,10 +60,16 @@ pub struct EngineStats {
 }
 
 /// Monotonic id counter for deterministic spawns.
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct NextStableId {
     pub next_body: u64,
     pub next_prism: u64,
+}
+
+impl Default for NextStableId {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl NextStableId {

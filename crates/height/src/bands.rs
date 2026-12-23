@@ -40,23 +40,25 @@ impl LayerBands {
 
     /// Vertical interval `[min_y, max_y]` of a layer band.
     pub fn band(&self, layer: LayerId) -> (f32, f32) {
-        let min = layer.0 as f32 * self.layer_height;
-        let max = if layer.0 + 1 >= self.layer_count {
+        let (layer_height, layer_count) = self.sanitized();
+        let min = layer.0 as f32 * layer_height;
+        let max = if layer.0 + 1 >= layer_count {
             f32::INFINITY
         } else {
-            (layer.0 + 1) as f32 * self.layer_height
+            (layer.0 + 1) as f32 * layer_height
         };
         (min, max)
     }
 
     /// Layer containing a single height, clamped to the configured range.
     pub fn layer_at_height(&self, y: f32) -> LayerId {
+        let (layer_height, layer_count) = self.sanitized();
         if !y.is_finite() || y <= 0.0 {
             return LayerId(0);
         }
-        let index = (y / self.layer_height).floor();
-        let index = if index >= self.layer_count as f32 {
-            self.layer_count - 1
+        let index = (y / layer_height).floor();
+        let index = if index >= layer_count as f32 {
+            layer_count - 1
         } else {
             index as u32
         };
@@ -65,8 +67,12 @@ impl LayerBands {
 
     /// Layers whose vertical bands strictly overlap `interval`.
     pub fn layers_for_interval(&self, interval: &VerticalInterval) -> LayerMask {
+        if interval.min_y.is_nan() || interval.max_y.is_nan() {
+            return LayerMask::EMPTY;
+        }
+        let (_, layer_count) = self.sanitized();
         let mut bits = 0u32;
-        for index in 0..self.layer_count {
+        for index in 0..layer_count {
             let (min, max) = self.band(LayerId(index));
             if interval.min_y.max(min) < interval.max_y.min(max) {
                 bits |= 1u32 << index;
@@ -77,5 +83,14 @@ impl LayerBands {
             bits = layer.bit().bits();
         }
         LayerMask::from_bits(bits)
+    }
+
+    fn sanitized(&self) -> (f32, u32) {
+        let layer_height = if self.layer_height.is_finite() && self.layer_height > 0.0 {
+            self.layer_height
+        } else {
+            1.0
+        };
+        (layer_height, self.layer_count.clamp(1, MAX_LAYERS))
     }
 }

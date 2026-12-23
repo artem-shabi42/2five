@@ -160,6 +160,29 @@ fn empty_mask_gravity_falls_through_all_layers() {
 }
 
 #[test]
+fn empty_membership_matches_no_support() {
+    let mut app = new_app(PhysicsSettings {
+        layer_height: 2.0,
+        layer_count: 8,
+        gravity: 0.0,
+        ..default()
+    });
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(LayerId(0), 0.0));
+    app.world_mut().resource_mut::<HeightMap>().0 = field;
+    app.world_mut().write_message(
+        SpawnBody::dynamic(Vec2::ZERO, 0.4, 1.5, 1.0, LayerId(0))
+            .with_foot_y(0.0)
+            .with_grounded(true)
+            .with_layers(LayerMask::EMPTY),
+    );
+    step(&mut app, 1);
+    let body = body_by_id(&mut app, 1);
+    assert_eq!(body.layers, LayerMask::EMPTY);
+    assert!(!body.grounded);
+}
+
+#[test]
 fn collider_on_band_boundary_can_be_supported_by_lower_layer_surface() {
     let mut app = new_app(PhysicsSettings {
         layer_height: 2.0,

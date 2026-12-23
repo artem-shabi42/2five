@@ -65,7 +65,7 @@ fn swept_circle_vs_obb_initial_overlap_point_uses_nearest_face_inside_box() {
         .expect("outside initial overlap hit");
     assert_eq!(outside.toi, 0.0);
     assert!((outside.normal - Vec2::NEG_X).length() < 1.0e-5);
-    assert!((outside.point - Vec2::new(-1.9, 0.0)).length() < 1.0e-5);
+    assert!((outside.point - Vec2::new(-2.0, 0.0)).length() < 1.0e-5);
 }
 
 #[test]

@@ -125,10 +125,61 @@ fn add_stairs_rejects_invalid_width() {
 }
 
 #[test]
+fn support_below_ignores_higher_priority_overhead_area() {
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(layer(0), 0.0));
+    add_flat(&mut field, layer(0), Vec2::ZERO, Vec2::splat(10.0), 0.0, 1);
+    add_flat(&mut field, layer(0), Vec2::ZERO, Vec2::splat(2.0), 1.0, 5);
+    assert!((field.height_at(layer(0), Vec2::ZERO) - 1.0).abs() < 1.0e-5);
+    let support = field
+        .support_below(LayerMask::from_layer(layer(0)), Vec2::ZERO, 0.5, 1.0)
+        .expect("ground support under overhead area");
+    assert!((support.height - 0.0).abs() < 1.0e-5);
+    assert_eq!(support.area_index, Some(0));
+}
+
+#[test]
+fn non_finite_intervals_and_degenerate_bands_are_safe() {
+    let nan = VerticalInterval::new(0.0, f32::NAN);
+    assert!(!nan.overlaps(&VerticalInterval::new(10.0, 11.0)));
+    let bands = height::LayerBands::new(2.0, 2);
+    assert_eq!(bands.layers_for_interval(&nan), LayerMask::EMPTY);
+
+    let degenerate = height::LayerBands {
+        layer_height: 0.0,
+        layer_count: 0,
+    };
+    assert_eq!(degenerate.band(layer(0)).0, 0.0);
+    assert_eq!(degenerate.layer_at_height(5.0), layer(0));
+}
+
+#[test]
+#[should_panic(expected = "add_stairs: step count must be at least one")]
+fn add_stairs_rejects_zero_steps() {
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(layer(0), 0.0));
+    add_stairs(
+        &mut field,
+        layer(0),
+        Vec2::ZERO,
+        Vec2::new(2.0, 0.0),
+        1.0,
+        0.0,
+        2.0,
+        0,
+        10,
+    );
+}
+
+#[test]
 fn stair_validation_errors_are_explicit() {
     assert!(validate_stairs(0, 1.0).is_err());
     assert_eq!(validate_stairs(1, 0.0), Err(HeightError::InvalidWidth));
     assert_eq!(validate_stairs(1, -0.5), Err(HeightError::InvalidWidth));
+    assert_eq!(
+        validate_stairs(1, f32::NAN),
+        Err(HeightError::InvalidWidth)
+    );
 }
 
 #[test]

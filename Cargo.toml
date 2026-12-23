@@ -16,7 +16,6 @@ edition = "2021"
 [workspace.dependencies]
 bevy = { version = "=0.20.1", default-features = false, features = ["std"] }
 glam = "=0.33.12"
-serde = { version = "=1.0.230", features = ["derive"] }
 thiserror = "=2.0.21"
 logging = { path = "crates/logging" }
 collision = { path = "crates/collision" }

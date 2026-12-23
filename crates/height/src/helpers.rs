@@ -31,6 +31,9 @@ pub fn add_ramp(
     end_height: f32,
     priority: i32,
 ) -> usize {
+    if !width.is_finite() || width <= 0.0 {
+        panic!("add_ramp: width must be finite and positive");
+    }
     let delta = end - start;
     let length = delta.length().max(1.0e-4);
     let rotation = delta.y.atan2(delta.x);
@@ -56,10 +59,10 @@ pub fn add_stairs(
     steps: u32,
     priority: i32,
 ) -> Vec<usize> {
-    let steps = steps.max(1);
     if let Err(error) = crate::validate_stairs(steps, width) {
         panic!("add_stairs: {error}");
     }
+    let steps = steps.max(1);
     let delta = end - start;
     let length = delta.length().max(1.0e-4);
     let rotation = delta.y.atan2(delta.x);

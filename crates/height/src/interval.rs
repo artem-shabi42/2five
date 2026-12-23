@@ -21,6 +21,13 @@ impl VerticalInterval {
 
     /// Strict interval overlap: `max(bottom) < min(top)`.
     pub fn overlaps(&self, other: &Self) -> bool {
+        if self.min_y.is_nan()
+            || self.max_y.is_nan()
+            || other.min_y.is_nan()
+            || other.max_y.is_nan()
+        {
+            return false;
+        }
         self.min_y.max(other.min_y) < self.max_y.min(other.max_y)
     }
 

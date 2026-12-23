@@ -8,14 +8,13 @@ use height::{
     add_flat, add_stairs, AreaShape, HeightArea, HeightField, HeightLayer, SurfaceMaterial,
     VerticalInterval,
 };
-use serde::{Deserialize, Serialize};
 
 pub const PLAYER_ID: u64 = 1;
 pub const GROUND: u32 = 0;
 pub const UPPER: u32 = 1;
 
 /// Tunable scenario parameters with built-in defaults.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug)]
 pub struct ScenarioTuning {
     pub player_speed: f32,
     pub player_accel: f32,

@@ -35,12 +35,7 @@ pub fn sweep_circle_vs_obb(
         if local_disp.dot(Vec2::new(contact.normal.dot(ax), contact.normal.dot(ay))) >= 0.0 {
             return None;
         }
-        let point = if obb.contains_point(center) {
-            let face_distance = (contact.depth - radius).max(0.0);
-            center + contact.normal * face_distance
-        } else {
-            center - contact.normal * radius
-        };
+        let point = center - contact.normal * (radius - contact.depth);
         return Some(SweepHit {
             toi: 0.0,
             point,

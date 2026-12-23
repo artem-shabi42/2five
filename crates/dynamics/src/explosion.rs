@@ -70,12 +70,12 @@ pub struct ExplosionHit {
 
 /// Compute the impulse vector and distance for a position, if in range.
 pub fn explosion_impulse_at(explosion: &Explosion, position: Vec2) -> Option<(Vec2, f32)> {
-    if explosion.radius <= 0.0 {
+    if !explosion.radius.is_finite() || explosion.radius <= 0.0 {
         return None;
     }
     let delta = position - explosion.center;
     let distance = delta.length();
-    if distance > explosion.radius {
+    if distance >= explosion.radius {
         return None;
     }
     let direction = if distance > 1.0e-6 {

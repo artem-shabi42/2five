@@ -168,6 +168,9 @@ impl PhysicsBody {
     /// its membership and active primary layer, limited by its interaction
     /// mask. An explicitly empty mask therefore matches no layer.
     pub(crate) fn interaction_layers(&self) -> LayerMask {
+        if self.layers.is_empty() {
+            return LayerMask::EMPTY;
+        }
         self.layers.union(self.layer.bit()).intersection(self.mask)
     }
 

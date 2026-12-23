@@ -5,7 +5,7 @@ use crate::messages::{ApplyImpulse, Explode, MoveBody, SpawnBody, SpawnPrism, Tr
 use crate::resources::{EngineStats, HeightMap, NextStableId, PhysicsSettings};
 use crate::systems::util::{gather_bodies, resolve_body_entity, to_dynamic_bodies, write_back};
 use bevy::prelude::*;
-use collision::{LayerFilter, LayerMask};
+use collision::{LayerFilter, LayerId, LayerMask};
 use dynamics::{Explosion, PrismId, StaticPrism};
 use glam::Vec2;
 use height::LayerBands;
@@ -98,6 +98,7 @@ pub fn apply_moves(
     heights: Res<HeightMap>,
     settings: Res<PhysicsSettings>,
     mut query: Query<(Entity, &StableId, &mut PhysicsBody)>,
+    mut surfaces: Query<&mut SurfaceState>,
 ) {
     let bands = settings.layer_bands();
     for request in reader.read() {
@@ -109,9 +110,9 @@ pub fn apply_moves(
             continue;
         };
         body.position = request.position;
-        let foot_y = request
-            .foot_y
-            .unwrap_or_else(|| heights.0.height_at(body.layer, request.position));
+        let foot_y = request.foot_y.unwrap_or_else(|| {
+            default_foot_y(&heights, &bands, body.layer, request.position)
+        });
         body.foot_y = foot_y;
         body.vertical_velocity = 0.0;
         body.grounded = true;
@@ -119,11 +120,50 @@ pub fn apply_moves(
         if request.clear_velocity {
             body.velocity = Vec2::ZERO;
         }
+        if let Ok(mut state) = surfaces.get_mut(entity) {
+            write_command_surface_state(&heights, &body, &mut state);
+        }
         debug!(
             "moved body id={} pos={:?} foot_y={}",
             id.0, body.position, body.foot_y
         );
     }
+}
+
+fn default_foot_y(
+    heights: &HeightMap,
+    bands: &LayerBands,
+    layer: LayerId,
+    position: Vec2,
+) -> f32 {
+    let height = heights.0.height_at(layer, position);
+    let (band_min, _) = bands.band(layer);
+    if height < band_min {
+        band_min
+    } else {
+        height
+    }
+}
+
+fn write_command_surface_state(
+    heights: &HeightMap,
+    body: &PhysicsBody,
+    state: &mut SurfaceState,
+) {
+    state.collision_y = body.foot_y;
+    state.visual_y = if body.grounded {
+        heights.0.visual_height_at(body.layer, body.position)
+    } else {
+        body.foot_y
+    };
+    state.layer = body.layer;
+    state.layers = body.layers;
+    state.grounded = body.grounded;
+    state.material = if body.grounded {
+        heights.0.surface_material(body.layer, body.position)
+    } else {
+        Default::default()
+    };
 }
 
 /// MoveBody never changes the primary layer, so keep that layer in the
@@ -140,6 +180,7 @@ pub fn apply_layer_transitions(
     heights: Res<HeightMap>,
     settings: Res<PhysicsSettings>,
     mut query: Query<(Entity, &StableId, &mut PhysicsBody)>,
+    mut surfaces: Query<&mut SurfaceState>,
 ) {
     let bands = settings.layer_bands();
     for request in reader.read() {
@@ -152,9 +193,9 @@ pub fn apply_layer_transitions(
         };
         let target_position = request.position.unwrap_or(body.position);
         let old_layer = body.layer;
-        let target_y = request
-            .foot_y
-            .unwrap_or_else(|| heights.0.height_at(request.target_layer, target_position));
+        let target_y = request.foot_y.unwrap_or_else(|| {
+            default_foot_y(&heights, &bands, request.target_layer, target_position)
+        });
         body.position = target_position;
         body.layer = request.target_layer;
         body.foot_y = target_y;
@@ -171,6 +212,9 @@ pub fn apply_layer_transitions(
         body.grounded = true;
         if request.clear_velocity {
             body.velocity = Vec2::ZERO;
+        }
+        if let Ok(mut state) = surfaces.get_mut(entity) {
+            write_command_surface_state(&heights, &body, &mut state);
         }
         debug!(
             "transitioned body id={} from={:?} to={:?} layers={} pos={:?}",

@@ -9,7 +9,7 @@
     world.lastAppliedMessages = [];
     const queue = world.messages.splice(0, world.messages.length);
     for (const msg of queue) {
-      if (msg.type === "TeleportBody") {
+      if (msg.type === "MoveBody") {
         const entity = findEntity(world, msg.entityId);
         if (!entity || !entity.PhysicsBody) continue;
         const body = entity.PhysicsBody;
@@ -20,8 +20,8 @@
         body.verticalVelocity = 0;
         body.grounded = true;
         if (msg.clearVelocity) body.velocityX = 0;
-        world.lastAppliedMessages.push("TeleportBody #" + msg.entityId);
-        model.log(world, 0, "TeleportBody #" + msg.entityId + " -> x=" + body.x.toFixed(2) + ", foot_y=" + body.footY.toFixed(2));
+        world.lastAppliedMessages.push("MoveBody #" + msg.entityId);
+        model.log(world, 0, "MoveBody #" + msg.entityId + " -> x=" + body.x.toFixed(2) + ", foot_y=" + body.footY.toFixed(2));
       } else if (msg.type === "ApplyImpulse") {
         const entity = findEntity(world, msg.entityId);
         if (!entity || !entity.PhysicsBody) continue;

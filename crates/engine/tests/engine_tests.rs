@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use collision::{LayerFilter, LayerId, LayerMask};
 use engine::{
-    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody,
-    PhysicsSettings, SpawnBody, SpawnPrism, StableId, TeleportBody, TransitionLayer,
+    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, MoveBody, PhysicsBody,
+    PhysicsSettings, SpawnBody, SpawnPrism, StableId, TransitionLayer,
 };
 use glam::Vec2;
 use height::{HeightField, HeightLayer, VerticalInterval};
@@ -129,7 +129,7 @@ fn overlapping_bodies_on_different_layers_never_separate() {
 }
 
 #[test]
-fn layer_transition_and_teleport_commands_update_layer_and_masks() {
+fn layer_transition_and_move_commands_update_layer_and_masks() {
     let mut app = new_app();
     let mut field = HeightField::new();
     field.add_layer(HeightLayer::new(LayerId::new(0), 0.0));
@@ -158,18 +158,18 @@ fn layer_transition_and_teleport_commands_update_layer_and_masks() {
     assert_eq!(body.mask, LayerMask::ALL);
     assert!((body.foot_y - 2.0).abs() < 1.0e-5);
 
-    // Teleport changes XZ / foot height without changing the layer.
-    app.world_mut().write_message(TeleportBody {
+    // MoveBody changes XZ / foot height without changing the layer.
+    app.world_mut().write_message(MoveBody {
         body: BodyRef::StableId(1),
         position: Vec2::new(6.0, 0.0),
         foot_y: Some(2.5),
         clear_velocity: true,
     });
     step(&mut app, 1);
-    let teleported = body_by_id(&mut app, 1);
-    assert_eq!(teleported.layer, LayerId::new(1));
-    assert!((teleported.position.x - 6.0).abs() < 1.0e-5);
-    assert!((teleported.foot_y - 2.5).abs() < 1.0e-5);
+    let moved = body_by_id(&mut app, 1);
+    assert_eq!(moved.layer, LayerId::new(1));
+    assert!((moved.position.x - 6.0).abs() < 1.0e-5);
+    assert!((moved.foot_y - 2.5).abs() < 1.0e-5);
 }
 
 #[test]

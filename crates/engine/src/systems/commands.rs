@@ -1,9 +1,7 @@
 //! Systems that apply queued ECS messages in deterministic order.
 
 use crate::components::{Gravity, PhysicsBody, StableId, StaticCollision, SurfaceState};
-use crate::messages::{
-    ApplyImpulse, Explode, SpawnBody, SpawnPrism, TeleportBody, TransitionLayer,
-};
+use crate::messages::{ApplyImpulse, Explode, MoveBody, SpawnBody, SpawnPrism, TransitionLayer};
 use crate::resources::{EngineStats, HeightMap, NextStableId, PhysicsSettings};
 use crate::systems::util::{gather_bodies, resolve_body_entity, to_dynamic_bodies, write_back};
 use bevy::prelude::*;
@@ -94,14 +92,14 @@ pub fn apply_spawn_prisms(
     }
 }
 
-pub fn apply_teleports(
-    mut reader: MessageReader<TeleportBody>,
+pub fn apply_moves(
+    mut reader: MessageReader<MoveBody>,
     heights: Res<HeightMap>,
     mut query: Query<(Entity, &StableId, &mut PhysicsBody)>,
 ) {
     for request in reader.read() {
         let Some(entity) = resolve_body_entity(&mut query, request.body) else {
-            warn!("teleport target {:?} not found", request.body);
+            warn!("move target {:?} not found", request.body);
             continue;
         };
         let Ok((_, id, mut body)) = query.get_mut(entity) else {
@@ -118,7 +116,7 @@ pub fn apply_teleports(
             body.velocity = Vec2::ZERO;
         }
         debug!(
-            "teleported body id={} pos={:?} foot_y={}",
+            "moved body id={} pos={:?} foot_y={}",
             id.0, body.position, body.foot_y
         );
     }

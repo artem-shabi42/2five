@@ -77,7 +77,7 @@
         const spot = spots[kind];
         if (!spot) return;
         world.messages.push({
-          type: "TeleportBody",
+          type: "MoveBody",
           entityId: 1,
           x: spot.x,
           footY: spot.footY,

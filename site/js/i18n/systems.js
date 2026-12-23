@@ -1,7 +1,7 @@
 window.TwoFive.i18n.add({
   ru: {
     sys0Title: "Commands",
-    sys0Text: "Применяет очередь сообщений в детерминированном порядке: TeleportBody меняет position/foot_y, ApplyImpulse — velocity по inv_mass, SpawnBody создаёт сущность с компонентами.",
+    sys0Text: "Применяет очередь сообщений в детерминированном порядке: MoveBody меняет position/foot_y, ApplyImpulse — velocity по inv_mass, SpawnBody создаёт сущность с компонентами.",
     sys1Title: "Input (слот игры)",
     sys1Text: "В движке в этом сете нет систем. Игра сама находит PhysicsBody по Query и меняет velocity — движок ввод не читает.",
     sys2Title: "SurfaceForces",
@@ -21,7 +21,7 @@ window.TwoFive.i18n.add({
   },
   en: {
     sys0Title: "Commands",
-    sys0Text: "Applies the message queue in deterministic order: TeleportBody changes position/foot_y, ApplyImpulse changes velocity via inv_mass, SpawnBody creates an entity with components.",
+    sys0Text: "Applies the message queue in deterministic order: MoveBody changes position/foot_y, ApplyImpulse changes velocity via inv_mass, SpawnBody creates an entity with components.",
     sys1Title: "Input (game slot)",
     sys1Text: "The engine has no systems in this set. The game queries PhysicsBody and changes velocity itself — the engine never reads input.",
     sys2Title: "SurfaceForces",

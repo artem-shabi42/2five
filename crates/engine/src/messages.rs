@@ -159,9 +159,9 @@ impl SpawnPrism {
     }
 }
 
-/// Queue teleporting a body to an XZ position and optional height.
+/// Queue moving a body to an XZ position and optional height.
 #[derive(Message, Clone, Copy, Debug)]
-pub struct TeleportBody {
+pub struct MoveBody {
     pub body: BodyRef,
     pub position: Vec2,
     pub foot_y: Option<f32>,

@@ -42,7 +42,7 @@
   const SYSTEMS = [
     {
       id: 0, game: false, match: null, messagesRead: true,
-      query: "MessageReader<SpawnBody, TeleportBody,\n  ApplyImpulse, ...>\n+ Commands",
+      query: "MessageReader<SpawnBody, MoveBody,\n  ApplyImpulse, ...>\n+ Commands",
       required: [], optional: [],
       componentsRead: [],
       componentsWrite: ["StableId", "PhysicsBody", "Gravity", "SurfaceState", "StaticCollision"],

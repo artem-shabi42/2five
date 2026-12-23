@@ -10,8 +10,8 @@ mod surface;
 mod util;
 
 pub use commands::{
-    apply_explosions, apply_impulses, apply_layer_transitions, apply_spawn_bodies,
-    apply_spawn_prisms, apply_teleports,
+    apply_explosions, apply_impulses, apply_layer_transitions, apply_moves, apply_spawn_bodies,
+    apply_spawn_prisms,
 };
 pub use gravity::apply_gravity;
 pub use movement::move_bodies;

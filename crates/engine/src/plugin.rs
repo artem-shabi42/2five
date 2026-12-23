@@ -7,7 +7,7 @@ use std::time::Duration;
 /// System sets run in explicit deterministic order inside `FixedUpdate`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PhysicsSet {
-    /// Engine commands (spawn, teleport, impulses, explosions).
+    /// Engine commands (spawn, move, impulses, explosions).
     Commands,
     /// Game-owned input/forces slot; the engine runs no systems here.
     Input,
@@ -57,7 +57,7 @@ impl Plugin for EnginePlugin {
 
         app.add_message::<crate::messages::SpawnBody>();
         app.add_message::<crate::messages::SpawnPrism>();
-        app.add_message::<crate::messages::TeleportBody>();
+        app.add_message::<crate::messages::MoveBody>();
         app.add_message::<crate::messages::TransitionLayer>();
         app.add_message::<crate::messages::ApplyImpulse>();
         app.add_message::<crate::messages::Explode>();
@@ -82,7 +82,7 @@ impl Plugin for EnginePlugin {
             (
                 crate::systems::apply_spawn_bodies,
                 crate::systems::apply_spawn_prisms,
-                crate::systems::apply_teleports,
+                crate::systems::apply_moves,
                 crate::systems::apply_layer_transitions,
                 crate::systems::apply_impulses,
                 crate::systems::apply_explosions,

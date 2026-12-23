@@ -50,7 +50,7 @@ separate top-level `testbench/` binary.
 - `crates/engine` — Bevy integration: components (`PhysicsBody`, `Gravity`,
   `SurfaceState`, `StableId`, `StaticCollision`), resources (`HeightMap`,
   `PhysicsSettings`, `EngineStats`), queued messages (`SpawnBody`,
-  `SpawnPrism`, `TeleportBody`, `TransitionLayer`, `ApplyImpulse`, `Explode`),
+  `SpawnPrism`, `MoveBody`, `TransitionLayer`, `ApplyImpulse`, `Explode`),
   and chained systems in `FixedUpdate`: commands, game input slot, surface
   forces, movement, overlap, gravity, support, finalize.
 - `testbench/` — separate verification binary: interactive angled-3D view and

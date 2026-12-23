@@ -1,8 +1,8 @@
 use bevy::prelude::*;
-use collision::{LayerFilter, LayerId};
+use collision::{LayerFilter, LayerId, LayerMask};
 use engine::{
-    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody, SpawnBody,
-    SpawnPrism, StableId, TeleportBody, TransitionLayer,
+    ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody,
+    PhysicsSettings, SpawnBody, SpawnPrism, StableId, TeleportBody, TransitionLayer,
 };
 use glam::Vec2;
 use height::{HeightField, HeightLayer, VerticalInterval};
@@ -11,6 +11,10 @@ fn new_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugins(EnginePlugin::default());
+    app.insert_resource(PhysicsSettings {
+        layer_height: 2.0,
+        ..default()
+    });
     app.finish();
     app.cleanup();
     app
@@ -58,6 +62,7 @@ fn headless_layers_filter_movement_and_explosions() {
     );
     app.world_mut().write_message(
         SpawnBody::dynamic(Vec2::new(0.0, 0.0), 0.4, 1.8, 1.0, LayerId::new(1))
+            .with_foot_y(2.0)
             .with_velocity(Vec2::new(10.0, 0.0)),
     );
     step(&mut app, 30);
@@ -113,13 +118,9 @@ fn overlapping_bodies_on_different_layers_never_separate() {
         1.0,
         LayerId::new(0),
     ));
-    app.world_mut().write_message(SpawnBody::dynamic(
-        Vec2::new(0.05, 0.0),
-        0.5,
-        1.8,
-        1.0,
-        LayerId::new(1),
-    ));
+    app.world_mut().write_message(
+        SpawnBody::dynamic(Vec2::new(0.05, 0.0), 0.5, 1.8, 1.0, LayerId::new(1)).with_foot_y(2.0),
+    );
     step(&mut app, 5);
     let a = body_by_id(&mut app, 1);
     let b = body_by_id(&mut app, 2);
@@ -154,7 +155,7 @@ fn layer_transition_and_teleport_commands_update_layer_and_masks() {
     let body = body_by_id(&mut app, 1);
     assert_eq!(body.layer, LayerId::new(1));
     assert_eq!(body.layers, LayerId::new(1).bit());
-    assert_eq!(body.mask, LayerId::new(1).bit());
+    assert_eq!(body.mask, LayerMask::ALL);
     assert!((body.foot_y - 2.0).abs() < 1.0e-5);
 
     // Teleport changes XZ / foot height without changing the layer.
@@ -174,13 +175,9 @@ fn layer_transition_and_teleport_commands_update_layer_and_masks() {
 #[test]
 fn impulse_command_changes_velocity_by_inverse_mass() {
     let mut app = new_app();
-    app.world_mut().write_message(SpawnBody::dynamic(
-        Vec2::ZERO,
-        0.4,
-        1.8,
-        2.0,
-        LayerId::new(0),
-    ));
+    app.world_mut().write_message(
+        SpawnBody::dynamic(Vec2::ZERO, 0.4, 1.8, 2.0, LayerId::new(0)).with_grounded(false),
+    );
     step(&mut app, 1);
     app.world_mut().write_message(ApplyImpulse {
         body: BodyRef::StableId(1),
@@ -207,13 +204,9 @@ fn deterministic_scenario() -> App {
         SpawnBody::dynamic(Vec2::new(0.2, 0.1), 0.45, 1.8, 1.0, LayerId::new(0))
             .with_velocity(Vec2::new(-1.0, 0.2)),
     );
-    app.world_mut().write_message(SpawnBody::dynamic(
-        Vec2::new(1.0, -1.0),
-        0.4,
-        1.8,
-        1.0,
-        LayerId::new(1),
-    ));
+    app.world_mut().write_message(
+        SpawnBody::dynamic(Vec2::new(1.0, -1.0), 0.4, 1.8, 1.0, LayerId::new(1)).with_foot_y(2.0),
+    );
     step(&mut app, 25);
     app.world_mut().write_message(Explode::new(
         Vec2::new(1.0, -1.0),

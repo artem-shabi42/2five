@@ -1,24 +1,32 @@
-//! Interactive keyboard input bridge for the demo.
+//! Interactive keyboard input bridge for the testbench.
+//!
+//! Input is game/testbench logic: it changes body velocities directly in the
+//! `PhysicsSet::Input` slot so engine friction and viscosity can act on them.
 
 use crate::scenario;
 use bevy::prelude::*;
-use collision::{LayerId, LayerMask};
-use engine::{ApplyImpulse, BodyRef, Explode, MoveIntent, PhysicsBody, StableId, TransitionLayer};
+use collision::LayerMask;
+use engine::{
+    ApplyImpulse, BodyRef, Explode, PhysicsBody, PhysicsSettings, StableId, TransitionLayer,
+};
 use glam::Vec2;
 use height::VerticalInterval;
 
-pub fn demo_input(
+#[allow(clippy::too_many_arguments)]
+pub fn testbench_input(
     keys: Res<ButtonInput<KeyCode>>,
     camera: Query<&Transform, With<Camera3d>>,
-    mut intents: Query<(&StableId, &mut MoveIntent)>,
-    bodies: Query<(&StableId, &PhysicsBody)>,
+    time: Res<Time<Fixed>>,
+    settings: Res<PhysicsSettings>,
+    mut bodies: Query<(Entity, &StableId, &mut PhysicsBody)>,
     mut impulses: MessageWriter<ApplyImpulse>,
     mut explosions: MessageWriter<Explode>,
     mut transitions: MessageWriter<TransitionLayer>,
 ) {
-    // Camera-relative horizontal basis: W is forward/up on screen, S back,
-    // A left and D right. With the angled top-down camera this maps to -Z/+Z
-    // and -X/+X in the XZ world plane.
+    let dt = time
+        .timestep()
+        .as_secs_f32()
+        .clamp(0.0, settings.max_timestep.max(0.0));
     let (forward, right) = camera
         .iter()
         .next()
@@ -57,23 +65,29 @@ pub fn demo_input(
         right_input -= 1.0;
     }
     let direction = forward * forward_input + right * right_input;
-    let moving = direction.length_squared() > 0.0;
     let tuning = scenario::tuning();
-    for (id, mut intent) in &mut intents {
-        if id.0 == scenario::PLAYER_ID {
-            intent.direction = direction;
-            intent.speed = if moving {
-                tuning.player_speed + 0.5
-            } else {
-                0.0
-            };
+    let desired = direction.normalize_or_zero() * tuning.player_speed;
+
+    let mut snapshots: Vec<(Entity, u64, PhysicsBody)> = bodies
+        .iter_mut()
+        .map(|(entity, id, body)| (entity, id.0, body.clone()))
+        .collect();
+    snapshots.sort_by_key(|(_, id, _)| *id);
+
+    for (entity, id, body) in snapshots.iter_mut() {
+        if *id == scenario::PLAYER_ID {
+            let delta = desired - body.velocity;
+            body.velocity += delta.clamp_length_max(tuning.player_accel * dt);
+            if let Ok((_, _, mut component)) = bodies.get_mut(*entity) {
+                component.velocity = body.velocity;
+            }
         }
     }
 
-    let Some(player) = bodies
+    let Some(player) = snapshots
         .iter()
-        .find(|(id, _)| id.0 == scenario::PLAYER_ID)
-        .map(|(_, body)| body.clone())
+        .find(|(_, id, _)| *id == scenario::PLAYER_ID)
+        .map(|(_, _, body)| body.clone())
     else {
         return;
     };
@@ -87,14 +101,14 @@ pub fn demo_input(
             VerticalInterval::new(player.foot_y, player.foot_y + player.height),
         ));
         logging::info!(
-            "demo explosion requested at {:?} on layer {:?}",
+            "testbench explosion requested at {:?} on layer {:?}",
             player.position,
             player.layer
         );
     }
     if keys.just_pressed(KeyCode::KeyQ) {
-        let layers = LayerMask::from_layer(LayerId::new(scenario::GROUND))
-            .union(LayerMask::from_layer(LayerId::new(scenario::UPPER)));
+        let layers = LayerMask::from_layer(scenario::layer_ground())
+            .union(LayerMask::from_layer(scenario::layer_upper()));
         explosions.write(
             Explode::new(
                 player.position,
@@ -106,7 +120,7 @@ pub fn demo_input(
             .with_layers(layers),
         );
         logging::info!(
-            "demo multi-layer upward strike at {:?} covering layers {}",
+            "testbench multi-layer upward strike at {:?} covering layers {}",
             player.position,
             layers.bits()
         );
@@ -114,25 +128,25 @@ pub fn demo_input(
     if keys.just_pressed(KeyCode::KeyR) {
         transitions.write(TransitionLayer {
             body: BodyRef::StableId(scenario::PLAYER_ID),
-            target_layer: LayerId::new(scenario::GROUND),
+            target_layer: scenario::layer_ground(),
             position: Some(Vec2::new(-5.0, 0.0)),
             foot_y: Some(0.0),
             clear_velocity: true,
         });
     }
     if keys.just_pressed(KeyCode::KeyE) {
-        let nearest = bodies
+        let nearest = snapshots
             .iter()
-            .filter(|(id, body)| {
-                id.0 != scenario::PLAYER_ID
+            .filter(|(_, id, body)| {
+                *id != scenario::PLAYER_ID
                     && !body.kinematic
                     && body.layer == player.layer
                     && body.filter().interacts(player.filter())
             })
-            .min_by_key(|(_, body)| {
+            .min_by_key(|(_, _, body)| {
                 (body.position.distance_squared(player.position) * 1000.0) as u64
             });
-        if let Some((id, body)) = nearest {
+        if let Some((_, id, body)) = nearest {
             let dir = (body.position - player.position).normalize_or_zero();
             let dir = if dir.length_squared() > 0.5 {
                 dir
@@ -140,10 +154,10 @@ pub fn demo_input(
                 Vec2::X
             };
             impulses.write(ApplyImpulse {
-                body: BodyRef::StableId(id.0),
+                body: BodyRef::StableId(*id),
                 impulse: dir * 8.0,
             });
-            logging::info!("demo impulse applied to body {}", id.0);
+            logging::info!("testbench impulse applied to body {}", id);
         }
     }
 }

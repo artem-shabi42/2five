@@ -4,11 +4,58 @@ use bevy::prelude::Component;
 use collision::{LayerFilter, LayerId, LayerMask};
 use dynamics::{BodyId, DynamicBody, StaticPrism};
 use glam::Vec2;
-use height::VerticalInterval;
+use height::{SurfaceMaterial, VerticalInterval};
 
 /// Stable deterministic id assigned to spawned bodies.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct StableId(pub u64);
+
+/// Marker component: entities with `Gravity` fall under the configured
+/// gravity acceleration when they are not grounded. Mass is ignored.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Gravity;
+
+/// Height information written by the engine every fixed tick for other
+/// systems (for example a model-placement system).
+#[derive(Component, Clone, Debug, PartialEq)]
+pub struct SurfaceState {
+    /// Current collider bottom height in world units.
+    pub collision_y: f32,
+    /// Model/visual feet height, including visual-only elevations when grounded.
+    pub visual_y: f32,
+    /// Active support/band layer.
+    pub layer: LayerId,
+    /// Multi-layer membership derived from the collider vertical interval.
+    pub layers: LayerMask,
+    pub grounded: bool,
+    pub material: SurfaceMaterial,
+}
+
+impl Default for SurfaceState {
+    fn default() -> Self {
+        Self {
+            collision_y: 0.0,
+            visual_y: 0.0,
+            layer: LayerId(0),
+            layers: LayerMask::from_layer(LayerId(0)),
+            grounded: false,
+            material: SurfaceMaterial::default(),
+        }
+    }
+}
+
+impl SurfaceState {
+    pub fn from_body(body: &PhysicsBody) -> Self {
+        Self {
+            collision_y: body.foot_y,
+            visual_y: body.foot_y,
+            layer: body.layer,
+            layers: body.layers,
+            grounded: body.grounded,
+            material: SurfaceMaterial::default(),
+        }
+    }
+}
 
 /// Circle body state stored as an ECS component.
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -26,6 +73,9 @@ pub struct PhysicsBody {
     pub layer: LayerId,
     pub layers: LayerMask,
     pub mask: LayerMask,
+    /// Optional explicit membership override; `None` derives membership from
+    /// the collider interval and the configured layer bands.
+    pub layers_override: Option<LayerMask>,
 }
 
 impl PhysicsBody {
@@ -44,7 +94,8 @@ impl PhysicsBody {
             kinematic: false,
             layer,
             layers: layer.bit(),
-            mask: layer.bit(),
+            mask: LayerMask::ALL,
+            layers_override: None,
         }
     }
 
@@ -57,12 +108,13 @@ impl PhysicsBody {
             foot_y: 0.0,
             vertical_velocity: 0.0,
             grounded: true,
-            mass: 0.0,
+            mass: 1.0,
             damping: 0.0,
             kinematic: true,
             layer,
             layers: layer.bit(),
-            mask: layer.bit(),
+            mask: LayerMask::ALL,
+            layers_override: None,
         }
     }
 
@@ -86,13 +138,21 @@ impl PhysicsBody {
         self
     }
 
-    /// Give this body a multi-layer collider membership mask.
+    /// Give this body an explicit multi-layer membership override. Without
+    /// this, membership is derived from the collider interval and layer bands.
     pub fn with_layers(mut self, layers: LayerMask) -> Self {
-        let previous = self.layers;
         self.layers = layers;
-        if self.mask == previous {
-            self.mask = layers;
-        }
+        self.layers_override = Some(layers);
+        self
+    }
+
+    pub fn with_mass(mut self, mass: f32) -> Self {
+        self.mass = mass.max(1.0e-6);
+        self
+    }
+
+    pub fn with_grounded(mut self, grounded: bool) -> Self {
+        self.grounded = grounded;
         self
     }
 
@@ -145,19 +205,6 @@ impl PhysicsBody {
         self.velocity = body.velocity;
         self.layers = body.filter.layers;
         self.mask = body.filter.mask;
-    }
-}
-
-/// Player/gameplay movement intent consumed by the input system.
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
-pub struct MoveIntent {
-    pub direction: Vec2,
-    pub speed: f32,
-}
-
-impl MoveIntent {
-    pub const fn new(direction: Vec2, speed: f32) -> Self {
-        Self { direction, speed }
     }
 }
 

@@ -7,10 +7,20 @@ use std::time::Duration;
 /// System sets run in explicit deterministic order inside `FixedUpdate`.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PhysicsSet {
+    /// Engine commands (spawn, teleport, impulses, explosions).
     Commands,
+    /// Game-owned input/forces slot; the engine runs no systems here.
     Input,
+    /// Engine ground friction and viscosity applied to velocity.
+    SurfaceForces,
+    /// Engine swept XZ movement and static collisions.
     Movement,
+    /// Engine circle-circle overlap response.
     Overlap,
+    /// Engine gravity for entities carrying `Gravity`.
+    Gravity,
+    /// Engine height support, layer bands and `SurfaceState`.
+    Support,
     Finalize,
 }
 
@@ -57,8 +67,11 @@ impl Plugin for EnginePlugin {
             (
                 PhysicsSet::Commands,
                 PhysicsSet::Input,
+                PhysicsSet::SurfaceForces,
                 PhysicsSet::Movement,
                 PhysicsSet::Overlap,
+                PhysicsSet::Gravity,
+                PhysicsSet::Support,
                 PhysicsSet::Finalize,
             )
                 .chain(),
@@ -79,7 +92,7 @@ impl Plugin for EnginePlugin {
         );
         app.add_systems(
             FixedUpdate,
-            crate::systems::apply_move_intent.in_set(PhysicsSet::Input),
+            crate::systems::apply_surface_forces.in_set(PhysicsSet::SurfaceForces),
         );
         app.add_systems(
             FixedUpdate,
@@ -88,6 +101,14 @@ impl Plugin for EnginePlugin {
         app.add_systems(
             FixedUpdate,
             crate::systems::resolve_overlaps.in_set(PhysicsSet::Overlap),
+        );
+        app.add_systems(
+            FixedUpdate,
+            crate::systems::apply_gravity.in_set(PhysicsSet::Gravity),
+        );
+        app.add_systems(
+            FixedUpdate,
+            crate::systems::resolve_support.in_set(PhysicsSet::Support),
         );
         app.add_systems(
             FixedUpdate,

@@ -1,6 +1,7 @@
 //! Height field: layers, areas and support queries.
 
 use crate::area::HeightArea;
+use crate::surface::{SurfaceMaterial, SurfaceRole};
 use collision::{LayerId, LayerMask};
 use glam::Vec2;
 
@@ -9,11 +10,21 @@ use glam::Vec2;
 pub struct HeightLayer {
     pub id: LayerId,
     pub base_height: f32,
+    pub material: SurfaceMaterial,
 }
 
 impl HeightLayer {
     pub const fn new(id: LayerId, base_height: f32) -> Self {
-        Self { id, base_height }
+        Self {
+            id,
+            base_height,
+            material: SurfaceMaterial::new(1.0, 0.0),
+        }
+    }
+
+    pub const fn with_material(mut self, material: SurfaceMaterial) -> Self {
+        self.material = material;
+        self
     }
 }
 
@@ -24,6 +35,8 @@ pub struct HeightSample {
     pub height: f32,
     pub priority: i32,
     pub area_index: usize,
+    pub material: SurfaceMaterial,
+    pub role: SurfaceRole,
 }
 
 /// A surface found under a point by a support query.
@@ -36,6 +49,7 @@ pub struct Support {
     pub priority: i32,
     /// `None` when the support is the layer's base height.
     pub area_index: Option<usize>,
+    pub material: SurfaceMaterial,
 }
 
 /// Collection of height layers and areas.
@@ -80,11 +94,18 @@ impl HeightField {
             .map_or(0.0, |l| l.base_height)
     }
 
-    /// Sample the highest-priority area containing `position` on `layer`.
-    pub fn sample(&self, layer: LayerId, position: Vec2) -> Option<HeightSample> {
+    fn sample_filtered(
+        &self,
+        layer: LayerId,
+        position: Vec2,
+        include_visual_only: bool,
+    ) -> Option<HeightSample> {
         let mut best: Option<HeightSample> = None;
         for (index, area) in self.areas.iter().enumerate() {
             if area.layer != layer {
+                continue;
+            }
+            if !include_visual_only && area.role == SurfaceRole::VisualOnly {
                 continue;
             }
             let Some(height) = area.height_at(position) else {
@@ -96,16 +117,46 @@ impl HeightField {
                     height,
                     priority: area.priority,
                     area_index: index,
+                    material: area.material,
+                    role: area.role,
                 });
             }
         }
         best
     }
 
-    /// Surface height at a point, falling back to the layer base height.
+    /// Sample the highest-priority collision area containing `position`.
+    pub fn sample(&self, layer: LayerId, position: Vec2) -> Option<HeightSample> {
+        self.sample_filtered(layer, position, false)
+    }
+
+    /// Sample the highest-priority area including visual-only elevations.
+    pub fn sample_visual(&self, layer: LayerId, position: Vec2) -> Option<HeightSample> {
+        self.sample_filtered(layer, position, true)
+    }
+
+    /// Collision surface height at a point, falling back to the layer base.
     pub fn height_at(&self, layer: LayerId, position: Vec2) -> f32 {
         self.sample(layer, position)
             .map_or_else(|| self.base_height(layer), |s| s.height)
+    }
+
+    /// Visual/model surface height at a point, including visual-only areas.
+    pub fn visual_height_at(&self, layer: LayerId, position: Vec2) -> f32 {
+        self.sample_visual(layer, position)
+            .map_or_else(|| self.base_height(layer), |s| s.height)
+    }
+
+    pub fn surface_material(&self, layer: LayerId, position: Vec2) -> SurfaceMaterial {
+        self.sample(layer, position)
+            .map_or_else(|| self.layer_material(layer), |s| s.material)
+    }
+
+    pub fn layer_material(&self, layer: LayerId) -> SurfaceMaterial {
+        self.layers
+            .iter()
+            .find(|l| l.id == layer)
+            .map_or_else(SurfaceMaterial::default, |l| l.material)
     }
 
     pub fn area_at(&self, layer: LayerId, position: Vec2) -> Option<&HeightArea> {
@@ -116,8 +167,8 @@ impl HeightField {
     /// Find the highest surface at or below `origin_y` on any layer in
     /// `layers`, within `max_distance` downward.
     ///
-    /// The game decides the search mask, origin and maximum drop. The library
-    /// only reports geometry.
+    /// The caller decides the search mask, origin and maximum drop. The library
+    /// only reports collision-surface geometry.
     pub fn support_below(
         &self,
         layers: LayerMask,
@@ -145,6 +196,7 @@ impl HeightField {
                 distance,
                 priority: sample.map_or(0, |s| s.priority),
                 area_index: sample.map(|s| s.area_index),
+                material: sample.map_or_else(|| self.layer_material(layer), |s| s.material),
             };
             let better = match best {
                 None => true,

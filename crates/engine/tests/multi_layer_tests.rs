@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 use collision::{LayerId, LayerMask};
-use engine::{EnginePlugin, Explode, PhysicsBody, SpawnBody, SpawnPrism, StableId};
+use engine::{
+    EnginePlugin, Explode, PhysicsBody, PhysicsSettings, SpawnBody, SpawnPrism, StableId,
+};
 use glam::Vec2;
 use height::VerticalInterval;
 
@@ -8,6 +10,10 @@ fn new_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugins(EnginePlugin::default());
+    app.insert_resource(PhysicsSettings {
+        layer_height: 2.0,
+        ..default()
+    });
     app.finish();
     app.cleanup();
     app
@@ -97,7 +103,7 @@ fn multi_layer_body_collider_hits_both_layers() {
         LayerId::new(0),
     ));
     app.world_mut().write_message(
-        SpawnBody::dynamic(Vec2::new(1.1, 0.0), 0.5, 1.8, 1.0, LayerId::new(1)).with_foot_y(0.0),
+        SpawnBody::dynamic(Vec2::new(1.1, 0.0), 0.5, 1.8, 1.0, LayerId::new(1)).with_foot_y(2.0),
     );
     step(&mut app, 3);
     let multi = body_by_id(&mut app, 1);

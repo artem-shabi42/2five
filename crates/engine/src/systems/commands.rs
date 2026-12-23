@@ -1,10 +1,10 @@
 //! Systems that apply queued ECS messages in deterministic order.
 
-use crate::components::{PhysicsBody, StableId, StaticCollision};
+use crate::components::{Gravity, PhysicsBody, StableId, StaticCollision, SurfaceState};
 use crate::messages::{
     ApplyImpulse, Explode, SpawnBody, SpawnPrism, TeleportBody, TransitionLayer,
 };
-use crate::resources::{EngineStats, HeightMap, NextStableId};
+use crate::resources::{EngineStats, HeightMap, NextStableId, PhysicsSettings};
 use crate::systems::util::{gather_bodies, resolve_body_entity, to_dynamic_bodies, write_back};
 use bevy::prelude::*;
 use collision::{LayerFilter, LayerMask};
@@ -16,7 +16,9 @@ pub fn apply_spawn_bodies(
     mut commands: Commands,
     mut reader: MessageReader<SpawnBody>,
     mut next_id: ResMut<NextStableId>,
+    settings: Res<PhysicsSettings>,
 ) {
+    let bands = settings.layer_bands();
     for request in reader.read() {
         let id = next_id.next_body;
         next_id.next_body += 1;
@@ -37,18 +39,31 @@ pub fn apply_spawn_bodies(
             )
         };
         body.velocity = request.velocity;
+        body.mass = request.mass.max(1.0e-6);
         body.foot_y = request.foot_y;
         body.damping = request.damping;
-        let layers = request.layers.unwrap_or_else(|| request.layer.bit());
-        body.layers = layers;
-        body.mask = request.mask.unwrap_or(layers);
-        let mut entity = commands.spawn((StableId(id), body));
-        if let Some(intent) = request.move_intent {
-            entity.insert(intent);
+        body.grounded = request.grounded;
+        body.mask = request.mask.unwrap_or(LayerMask::ALL);
+        if let Some(layers) = request.layers {
+            body.layers = layers;
+            body.layers_override = Some(layers);
+        } else {
+            body.layers = bands.layers_for_interval(&body.interval());
+        }
+        let layers = body.layers;
+        let state = SurfaceState::from_body(&body);
+        let mut entity = commands.spawn((StableId(id), body, state));
+        if request.gravity {
+            entity.insert(Gravity);
         }
         debug!(
-            "spawned body id={} layer={:?} kinematic={} pos={:?}",
-            id, request.layer, request.kinematic, request.position
+            "spawned body id={} layer={:?} layers={} kinematic={} gravity={} pos={:?}",
+            id,
+            request.layer,
+            layers.bits(),
+            request.kinematic,
+            request.gravity,
+            request.position
         );
     }
 }

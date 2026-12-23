@@ -2,7 +2,7 @@ use collision::{LayerId, LayerMask, Rect};
 use glam::Vec2;
 use height::{
     add_flat, add_ramp, add_stairs, gravity_integrate, smoothing_step, validate_stairs, AreaShape,
-    HeightArea, HeightError, HeightField, HeightLayer, VerticalInterval,
+    HeightArea, HeightError, HeightField, HeightLayer, SurfaceMaterial, VerticalInterval,
 };
 
 fn layer(index: u32) -> LayerId {
@@ -110,4 +110,58 @@ fn area_contains_checks_rect_and_obb() {
 fn stair_validation_errors_are_explicit() {
     assert!(validate_stairs(0, 1.0).is_err());
     assert_eq!(validate_stairs(1, 0.0), Err(HeightError::InvalidWidth));
+}
+
+#[test]
+fn layer_bands_are_uniform_and_cover_touching_boundaries_strictly() {
+    let bands = height::LayerBands::new(2.0, 2);
+    assert_eq!(bands.band(layer(0)), (0.0, 2.0));
+    assert_eq!(bands.band(layer(1)), (2.0, f32::INFINITY));
+    assert_eq!(
+        bands.layers_for_interval(&VerticalInterval::new(0.0, 2.0)),
+        LayerMask::from_layer(layer(0))
+    );
+    assert_eq!(
+        bands.layers_for_interval(&VerticalInterval::new(0.1, 2.1)),
+        two()
+    );
+    assert_eq!(
+        bands.layers_for_interval(&VerticalInterval::new(2.0, 3.7)),
+        LayerMask::from_layer(layer(1))
+    );
+}
+
+#[test]
+fn visual_only_elevations_do_not_affect_collision_height_or_material() {
+    let mut field = HeightField::new();
+    field.add_layer(HeightLayer::new(layer(0), 0.0));
+    field.add_area(
+        HeightArea::flat(
+            AreaShape::Rect(Rect::new(Vec2::ZERO, Vec2::splat(1.0))),
+            layer(0),
+            0.0,
+            1,
+        )
+        .with_material(SurfaceMaterial::new(0.8, 2.0)),
+    );
+    field.add_area(
+        HeightArea::flat(
+            AreaShape::Rect(Rect::new(Vec2::ZERO, Vec2::splat(0.5))),
+            layer(0),
+            0.3,
+            10,
+        )
+        .with_material(SurfaceMaterial::new(0.0, 100.0))
+        .visual_only(),
+    );
+    assert_eq!(field.height_at(layer(0), Vec2::ZERO), 0.0);
+    assert!((field.visual_height_at(layer(0), Vec2::ZERO) - 0.3).abs() < 1.0e-5);
+    assert_eq!(
+        field.surface_material(layer(0), Vec2::ZERO),
+        SurfaceMaterial::new(0.8, 2.0)
+    );
+    let support = field
+        .support_below(LayerMask::from_layer(layer(0)), Vec2::ZERO, 1.0, 2.0)
+        .expect("support");
+    assert_eq!(support.height, 0.0);
 }

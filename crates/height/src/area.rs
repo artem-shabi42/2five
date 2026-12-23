@@ -1,5 +1,6 @@
 //! Height areas: flat surfaces and ramps with priority.
 
+use crate::surface::{SurfaceMaterial, SurfaceRole};
 use collision::{LayerId, Obb, Rect};
 use glam::Vec2;
 
@@ -87,6 +88,8 @@ pub struct HeightArea {
     pub layer: LayerId,
     pub kind: HeightKind,
     pub priority: i32,
+    pub material: SurfaceMaterial,
+    pub role: SurfaceRole,
 }
 
 impl HeightArea {
@@ -96,6 +99,8 @@ impl HeightArea {
             layer,
             kind: HeightKind::Flat { height },
             priority,
+            material: SurfaceMaterial::default(),
+            role: SurfaceRole::Collision,
         }
     }
 
@@ -119,7 +124,29 @@ impl HeightArea {
                 end_height,
             },
             priority,
+            material: SurfaceMaterial::default(),
+            role: SurfaceRole::Collision,
         }
+    }
+
+    pub fn with_material(mut self, material: SurfaceMaterial) -> Self {
+        self.material = material;
+        self
+    }
+
+    pub fn with_role(mut self, role: SurfaceRole) -> Self {
+        self.role = role;
+        self
+    }
+
+    /// Make this area affect only the model/visual height.
+    pub fn visual_only(mut self) -> Self {
+        self.role = SurfaceRole::VisualOnly;
+        self
+    }
+
+    pub fn is_collision(&self) -> bool {
+        self.role == SurfaceRole::Collision
     }
 
     pub fn contains(&self, point: Vec2) -> bool {

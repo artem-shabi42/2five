@@ -1,13 +1,12 @@
-//! Headless smoke run for the demo scenario.
+//! Headless smoke run for the engine testbench scenario.
 
-use crate::height_policy::{DemoHeightRules, DemoStats};
 use crate::scenario;
 use bevy::app::AppExit;
 use bevy::prelude::*;
-use collision::{LayerId, LayerMask};
+use collision::LayerId;
 use engine::{
     ApplyImpulse, BodyRef, EnginePlugin, EngineStats, Explode, HeightMap, PhysicsBody, PhysicsSet,
-    PhysicsSettings, StableId,
+    PhysicsSettings, StableId, SurfaceState,
 };
 use glam::Vec2;
 use height::VerticalInterval;
@@ -23,16 +22,30 @@ fn body_by_id(world: &mut World, id: u64) -> PhysicsBody {
         .expect("body exists")
 }
 
+fn surface_by_id(world: &mut World, id: u64) -> SurfaceState {
+    let mut query = world.query::<(&StableId, &SurfaceState)>();
+    query
+        .iter(world)
+        .find(|(stable, _)| stable.0 == id)
+        .map(|(_, state)| state.clone())
+        .expect("surface exists")
+}
+
 fn smoke_script(
     mut tick: Local<u64>,
-    mut intents: Query<(&StableId, &mut engine::MoveIntent)>,
-    bodies: Query<(&StableId, &PhysicsBody)>,
+    time: Res<Time<Fixed>>,
+    settings: Res<PhysicsSettings>,
+    mut bodies: Query<(Entity, &StableId, &mut PhysicsBody)>,
     mut impulses: MessageWriter<ApplyImpulse>,
     mut explosions: MessageWriter<Explode>,
 ) {
     let current = *tick;
     *tick += 1;
     let tuning = scenario::tuning();
+    let dt = time
+        .timestep()
+        .as_secs_f32()
+        .clamp(0.0, settings.max_timestep.max(0.0));
 
     if current == 30 {
         impulses.write(ApplyImpulse {
@@ -49,37 +62,40 @@ fn smoke_script(
             VerticalInterval::new(0.0, 1.9),
         ));
     }
-    // Phase 1: move right, climb the stairs, push the upper-layer enemy and
-    // stop before squeezing it into the wall. Phase 2: walk back left down the
-    // same stairs and verify the automatic layer transition back to ground.
-    for (id, mut intent) in &mut intents {
-        if id.0 == scenario::PLAYER_ID {
-            let Some((_, body)) = bodies
-                .iter()
-                .find(|(stable, _)| stable.0 == scenario::PLAYER_ID)
-            else {
-                continue;
-            };
-            if current >= 250 {
-                let done = body.layer == LayerId::new(scenario::GROUND) && body.position.x <= -3.0;
-                if done {
-                    intent.direction = Vec2::ZERO;
-                    intent.speed = 0.0;
-                } else {
-                    intent.direction = Vec2::NEG_X;
-                    intent.speed = tuning.player_speed;
-                }
-            } else {
-                let stop = body.layer == LayerId::new(scenario::UPPER) && body.position.x >= 4.2;
-                if stop {
-                    intent.direction = Vec2::ZERO;
-                    intent.speed = 0.0;
-                } else {
-                    intent.direction = Vec2::X;
-                    intent.speed = tuning.player_speed;
-                }
-            }
+
+    let mut snapshots: Vec<(Entity, u64, PhysicsBody)> = bodies
+        .iter_mut()
+        .map(|(entity, id, body)| (entity, id.0, body.clone()))
+        .collect();
+    snapshots.sort_by_key(|(_, id, _)| *id);
+    let Some((player_entity, _, player)) = snapshots
+        .iter()
+        .find(|(_, id, _)| *id == scenario::PLAYER_ID)
+        .cloned()
+    else {
+        return;
+    };
+
+    let desired = if current >= 250 {
+        let done = player.layer == LayerId::new(scenario::GROUND) && player.position.x <= -3.0;
+        if done {
+            Vec2::ZERO
+        } else {
+            Vec2::NEG_X * tuning.player_speed
         }
+    } else {
+        let stop = player.layer == LayerId::new(scenario::UPPER) && player.position.x >= 4.2;
+        if stop {
+            Vec2::ZERO
+        } else {
+            Vec2::X * tuning.player_speed
+        }
+    };
+    let mut player = player;
+    let delta = desired - player.velocity;
+    player.velocity += delta.clamp_length_max(tuning.player_accel * dt);
+    if let Ok((_, _, mut component)) = bodies.get_mut(player_entity) {
+        component.velocity = player.velocity;
     }
 }
 
@@ -87,19 +103,8 @@ fn build_smoke_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     app.add_plugins(EnginePlugin::default());
-    app.insert_resource(PhysicsSettings {
-        step_up: DemoHeightRules::default().step_up,
-        ..default()
-    });
-    app.init_resource::<DemoHeightRules>();
-    app.init_resource::<DemoStats>();
-    app.add_systems(FixedUpdate, smoke_script.before(PhysicsSet::Commands));
-    app.add_systems(
-        FixedUpdate,
-        crate::height_policy::demo_height_system
-            .after(PhysicsSet::Overlap)
-            .before(PhysicsSet::Finalize),
-    );
+    app.insert_resource(crate::testbench_settings());
+    app.add_systems(FixedUpdate, smoke_script.in_set(PhysicsSet::Input));
     app.finish();
     app.cleanup();
     let world = app.world_mut();
@@ -115,7 +120,6 @@ fn build_smoke_app() -> App {
 
 fn validate(app: &mut App) -> Result<(), String> {
     let stats = app.world().resource::<EngineStats>().clone();
-    let demo_stats = *app.world().resource::<DemoStats>();
     if stats.fixed_ticks != TOTAL_TICKS as u64 {
         return Err(format!(
             "expected {TOTAL_TICKS} ticks, got {}",
@@ -136,23 +140,24 @@ fn validate(app: &mut App) -> Result<(), String> {
             player.position
         ));
     }
-    if demo_stats.layer_transitions < 2 {
+    if stats.last_landings < 2 {
         return Err(format!(
-            "expected climb + descend layer transitions, got {}",
-            demo_stats.layer_transitions
-        ));
-    }
-    if demo_stats.landings < 2 {
-        return Err(format!(
-            "expected two falling bodies to land, got {}",
-            demo_stats.landings
+            "expected at least two gravity landings, got {}",
+            stats.last_landings
         ));
     }
     let faller = body_by_id(world, 8);
     if faller.layer != LayerId::new(scenario::GROUND) || faller.foot_y > 0.1 {
         return Err(format!(
-            "falling layer 1 body did not switch to ground: layer={:?} y={}",
+            "falling layer 1 body did not switch to ground layer: layer={:?} y={}",
             faller.layer, faller.foot_y
+        ));
+    }
+    let surface = surface_by_id(world, scenario::PLAYER_ID);
+    if (surface.collision_y - player.foot_y).abs() > 1.0e-5 {
+        return Err(format!(
+            "SurfaceState collision_y={} out of sync with foot_y={}",
+            surface.collision_y, player.foot_y
         ));
     }
 
@@ -196,11 +201,6 @@ fn validate(app: &mut App) -> Result<(), String> {
         && enemy_b.position.distance(Vec2::new(0.2, -3.0)) < 1.0
     {
         return Err("explosion/impulse did not move layer 0 enemies".into());
-    }
-    if !LayerMask::from_layer(LayerId::new(scenario::GROUND))
-        .contains(LayerId::new(scenario::GROUND))
-    {
-        return Err("layer mask sanity check failed".into());
     }
     Ok(())
 }

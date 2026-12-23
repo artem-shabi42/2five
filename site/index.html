@@ -36,7 +36,7 @@
         <p class="lead" data-i18n="lead">Это объяснение без маркетинга: что именно лежит в библиотеке, что приходится решать самой игре и почему слои устроены именно так.</p>
         <div class="note">
           <strong data-i18n="mainIdeaTitle">Главная мысль</strong>
-          <p data-i18n="mainIdeaText">Библиотека не знает, что такое «персонаж», «лестница», «прыжок» или «падение». Она умеет отвечать на геометрические вопросы: где поверхность, что стоит на пути, с кем пересекается круг, что находится под ногами. А правила «можно ли зайти на ступеньку», «пора ли падать» и «когда переключить слой» пишет игра.</p>
+          <p data-i18n="mainIdeaText">Движок владеет 2.5D миром: поверхностями высот, одинаковыми вертикальными полосами слоёв, опорой коллайдеров, вакуумной гравитацией, трением/вязкостью и детерминированными XZ-столкновениями. Игра отвечает за ввод, геймплей, модели и визуал: пишет скорость тел в PhysicsSet::Input и ставит модели по компоненту SurfaceState.</p>
         </div>
       </section>
 
@@ -132,8 +132,8 @@ contact = common != 0
 
       <section id="height">
         <h2><span>3</span> <span data-i18n="hHeight">Высота, подъём и падение</span></h2>
-        <p data-i18n="heightP1">В библиотеке есть HeightField — это таблица поверхностей. У каждой поверхности есть слой, форма в XZ, высота (плоская или рампа) и приоритет. Если несколько областей перекрываются, выбирается область с большим приоритетом.</p>
-        <p data-i18n="heightP2">Библиотека не содержит никаких «step_up = 0.5» или «gravity = 20». Она даёт только функции-запросы:</p>
+        <p data-i18n="heightP1">HeightField — таблица проходимых поверхностей. У каждой области есть слой, форма в XZ, высота (плоская или рампа), приоритет, SurfaceMaterial { friction, viscosity } и роль: Collision или VisualOnly. Визуальные возвышения меняют только высоту модельки и не влияют на коллайдеры, слои, опору и трение.</p>
+        <p data-i18n="heightP2">Чистый height-крейт отвечает на геометрические запросы; движок превращает PhysicsSettings в опору, гравитацию и силы поверхности:</p>
         <ul class="plain-list">
           <li data-i18n-html="heightFn1"><code>height_at(layer, xz)</code> — какая высота поверхности на этом слое в точке XZ.</li>
           <li data-i18n-html="heightFn2"><code>sample(layer, xz)</code> — то же самое, но ещё с индексом области и приоритетом.</li>
@@ -142,42 +142,33 @@ contact = common != 0
           <li data-i18n-html="heightFn5"><code>gravity_integrate(y, velocity_y, gravity, dt)</code> — чистая функция интегрирования вертикальной скорости.</li>
         </ul>
 
-        <h3 data-i18n="heightPolicyTitle">Что пишет игра</h3>
-        <p data-i18n="heightPolicyText">Игра сама решает, какой перепад считается ступенькой, что считать падением, с какой скоростью сглаживать высоту и когда переключать слой. В демо это вынесено в отдельный файл height_policy.rs:</p>
-        <pre class="code"><code>// Правила придумывает игра, а не библиотека.
-let step_up = 0.5;               // что считаем ступенькой
-let step_down = 0.5;             // что прощаем при спуске
-let gravity = 20.0;              // ускорение падения
-let rate = 12.0;                 // скорость сглаживания
+        <h3 data-i18n="heightPolicyTitle">Что делает движок</h3>
+        <p data-i18n="heightPolicyText">PhysicsSettings задаёт step_up, step_down, gravity и layer_height/layer_count. Системы движка используют их каждый фиксированный тик: трение/вязкость действуют прямо на скорость тел на опоре, сущности с Gravity падают в вакууме, а support находит высоту и принадлежность полосам:</p>
+        <pre class="code"><code>// Конфигурация физического мира (не геймплей конкретной игры).
+let settings = PhysicsSettings {
+    step_up: 0.5,
+    step_down: 0.5,
+    gravity: 20.0,
+    layer_height: 2.0,
+    layer_count: 2,
+    ..default()
+};
 
-// 1. Спрашиваем у поля, есть ли опора под ногами.
-let support = field.support_below(
-    LayerMask::from_layer(body.layer),
-    body.position,
-    body.foot_y + step_up,
-    step_up + step_down,
-);
+// Игровая система ввода пишет скорость прямо в PhysicsSet::Input.
+body.velocity += direction * accel * dt;
 
-// 2. Игра сама выбирает реакцию.
-match support {
-    Some(s) =&gt; {
-        body.foot_y = smoothing_step(body.foot_y, s.height, rate, dt);
-    }
-    None =&gt; {
-        // Ничего под ногами — значит, по правилам игры это падение.
-        let (y, vy) = gravity_integrate(
-            body.foot_y, body.vertical_velocity, gravity, dt,
-        );
-        ...
-    }
-}</code></pre>
-        <p data-i18n="heightFallText">Падение заканчивается там, где игра решила: например, когда новая высота стала ниже поверхности на текущем слое. Никакого встроенного «transition_to layer 1» в HeightArea больше нет: если игре нужно переключить слой на верху лестницы, она проверяет это условие сама и меняет layer у тела.</p>
+// Отдельные системы движка в FixedUpdate:
+//   SurfaceForces -> Movement -> Overlap -> Gravity -> Support
+// Gravity работает только для сущностей с компонентом Gravity.
+// Support пишет SurfaceState { collision_y, visual_y, layer, layers, grounded, material }.
+// Система моделей игры читает SurfaceState.visual_y и ставит Transform.</code></pre>
+        <p data-i18n="heightFallText">Перепады больше step_down становятся падением по гравитации до ближайшей опоры ниже. Мгновенного снапа нет. Явные команды TransitionLayer остаются для телепортов/порталов, а обычные лестницы и покрытие слоями следуют из полос высоты автоматически.</p>
 
         <div class="interactive">
           <div class="interactive-head">
             <div>
               <h3 data-i18n="demoHeightTitle">Посмотри, как это работает</h3>
-              <p data-i18n="demoHeightHelp">Двигай ползунок по X. В демо заданы правила: ступенька до 0.5 м, плавность 12/с, гравитация 20 м/с². Сверху на лестнице игра переключает слой 0 → 1, внизу — обратно.</p>
+              <p data-i18n="demoHeightHelp">Двигай ползунок по X. Правила тестового стенда: step_up 0.5 м, step_down 0.5 м, гравитация 20 м/с², одинаковые полосы слоёв по 2 м. Принадлежность слоям выводится из высоты коллайдера, ручного переключения на лестнице нет.</p>
             </div>
             <div class="btn-row">
               <button type="button" id="height-play" data-i18n="heightAuto">Пройти автоматически</button>
@@ -228,37 +219,43 @@ match support {
         <p data-i18n="tickP1">Симуляция идёт в Bevy FixedUpdate. Порядок систем зафиксирован, чтобы всё было детерминированно.</p>
         <ol class="steps">
           <li><strong data-i18n="step1Title">Commands</strong><span data-i18n="step1Text">Применяются очереди сообщений: спавн, телепорт, смена слоя, импульс, взрыв.</span></li>
-          <li><strong data-i18n="step2Title">Input</strong><span data-i18n="step2Text">MoveIntent превращается в скорость кинематического тела.</span></li>
-          <li><strong data-i18n="step3Title">Movement</strong><span data-i18n="step3Text">Swept-движение, скольжение и расталкивание со статическими призмами.</span></li>
-          <li><strong data-i18n="step4Title">Overlap</strong><span data-i18n="step4Text">Круги расталкиваются между собой в порядке возрастания StableId.</span></li>
-          <li><strong data-i18n="step5Title">Правила игры</strong><span data-i18n="step5Text">Игра сама двигает высоту, решает про подъём и падение, переключает слой.</span></li>
-          <li><strong data-i18n="step6Title">Finalize</strong><span data-i18n="step6Text">Статистика тика.</span></li>
+          <li><strong data-i18n="step2Title">Input (слот игры)</strong><span data-i18n="step2Text">Игровые системы пишут скорость тел; движок ввод не читает.</span></li>
+          <li><strong data-i18n="step3Title">Силы поверхности</strong><span data-i18n="step3Text">Трение и вязкость меняют скорость тел на опоре напрямую; вязкость делится на массу.</span></li>
+          <li><strong data-i18n="step4Title">Movement</strong><span data-i18n="step4Text">Swept-движение в XZ, скольжение и расталкивание со статическими призмами.</span></li>
+          <li><strong data-i18n="step5Title">Overlap</strong><span data-i18n="step5Text">Круги расталкиваются между собой в порядке возрастания StableId.</span></li>
+          <li><strong data-i18n="step6Title">Gravity</strong><span data-i18n="step6Text">Сущности с маркером Gravity падают в вакууме; масса и сопротивление воздуха не учитываются.</span></li>
+          <li><strong data-i18n="step7Title">Support</strong><span data-i18n="step7Text">Запросы высоты решают приземление, step_up/step_down, слои и SurfaceState.</span></li>
+          <li><strong data-i18n="step8Title">Finalize</strong><span data-i18n="step8Text">Статистика тика.</span></li>
         </ol>
-        <p data-i18n="tickP2">Внутри библиотеки нет системы, которая сама решает «это падение». Если игре нужна гравитация — она добавляет свою систему в FixedUpdate после Overlap и использует функции HeightField и math-хелперы.</p>
+        <p data-i18n="tickP2">SurfaceState { collision_y, visual_y, layer, layers, grounded, material } пишется каждый фиксированный тик. Другая система игры читает visual_y и ставит модельку; движок не владеет Transform.</p>
       </section>
 
       <section id="usage">
         <h2><span>6</span> <span data-i18n="hUsage">Как этим пользоваться</span></h2>
         <p data-i18n="usageP1">Минимальный набор действий в игре:</p>
-        <pre class="code"><code>// 1. Задаём поверхности и слои (это данные игры).
+        <pre class="code"><code>// 1. Задаём поверхности и материалы (данные уровня/игры).
 let mut field = HeightField::new();
 field.add_layer(HeightLayer::new(LayerId::new(0), 0.0));
-field.add_layer(HeightLayer::new(LayerId::new(1), 2.0));
+field.add_layer(HeightLayer::new(LayerId::new(1), 0.0));
 add_stairs(&amp;mut field, LayerId::new(0), start, end, 2.0, 0.0, 2.0, 5, 10);
+let ice = HeightArea::flat(shape, LayerId::new(0), 0.0, 1)
+    .with_material(SurfaceMaterial::ice());
+let bump = HeightArea::flat(shape, LayerId::new(0), 0.3, 5).visual_only();
 
-// 2. Спавним тела и препятствия сообщениями.
-spawn_bodies.write(SpawnBody::dynamic(pos, radius, height, mass, layer));
+// 2. Спавним тела; Gravity — просто маркер для отдельной системы.
+spawn_bodies.write(
+    SpawnBody::dynamic(pos, radius, height, mass, LayerId::new(0))
+        .with_gravity()
+);
 spawn_prisms.write(SpawnPrism::from_rect(center, half_extents, interval, layer));
 
-// 3. В своей системе FixedUpdate решаем правила игры.
-let support = field.support_below(mask, pos, foot_y + step_up, probe_distance);
-// подъём, падение, смена слоя, телепорт — всё это пишет игра.
-</code></pre>
+// 3. Ввод игры пишет velocity в PhysicsSet::Input.
+// 4. Система моделей читает SurfaceState.visual_y и ставит модель.</code></pre>
         <pre class="code"><code>just check
 just test
 just clippy
-just run       # 3D-демо с камерой под углом
-just smoke     # headless-проверка сценария</code></pre>
+just run       # 3D тестовый стенд с камерой под углом
+just smoke     # headless-проверка сценария стенда</code></pre>
       </section>
 
       <section id="faq">

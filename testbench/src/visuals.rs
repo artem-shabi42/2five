@@ -1,9 +1,9 @@
-//! Angled 3D visualization for the 2.5D top-down demo.
+//! Angled 3D visualization for the engine testbench.
 
 use crate::scenario::{self, GROUND, UPPER};
 use bevy::prelude::*;
 use collision::LayerId;
-use engine::{PhysicsBody, StableId, StaticCollision};
+use engine::{PhysicsBody, StableId, StaticCollision, SurfaceState};
 
 fn material(
     materials: &mut Assets<StandardMaterial>,
@@ -98,6 +98,16 @@ pub fn spawn_scene(
         );
     }
 
+    // Visual-only bump at (-4.5, 0) that only raises the model, not the collider.
+    let bump_mat = material(&mut materials, Color::srgb(0.17, 0.3, 0.22), 0.95, 0.0);
+    spawn_cuboid(
+        &mut commands,
+        &mut meshes,
+        bump_mat,
+        Vec3::new(1.0, 0.3, 1.0),
+        Vec3::new(-4.5, 0.15, 0.0),
+    );
+
     // Raised layer-1 platform: top at y = 2.0, slab 0.25 m thick.
     let platform_mat = material(&mut materials, Color::srgb(0.21, 0.23, 0.42), 0.8, 0.05);
     spawn_cuboid(
@@ -171,13 +181,13 @@ pub fn attach_body_visuals(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    query: Query<(Entity, &StableId, &PhysicsBody), Added<PhysicsBody>>,
+    query: Query<(Entity, &StableId, &PhysicsBody, &SurfaceState), Added<PhysicsBody>>,
 ) {
-    for (entity, _id, body) in &query {
+    for (entity, _id, body, surface) in &query {
         let color = body_color(body);
         let mat = material(&mut materials, color, 0.42, 0.08);
         let segment = (body.height - body.radius * 2.0).max(0.08);
-        let y = body.foot_y + body.height * 0.5;
+        let y = surface.visual_y + body.height * 0.5;
         commands.entity(entity).insert((
             Mesh3d(meshes.add(Capsule3d::new(body.radius, segment))),
             MeshMaterial3d(mat),
@@ -186,10 +196,10 @@ pub fn attach_body_visuals(
     }
 }
 
-/// Keep capsule visuals aligned with the 2.5D physics position and height.
-pub fn sync_body_visuals(mut query: Query<(&PhysicsBody, &mut Transform)>) {
-    for (body, mut transform) in &mut query {
-        let y = body.foot_y + body.height * 0.5;
+/// Keep capsule visuals aligned with the engine-written `SurfaceState.visual_y`.
+pub fn sync_body_visuals(mut query: Query<(&PhysicsBody, &SurfaceState, &mut Transform)>) {
+    for (body, surface, mut transform) in &mut query {
+        let y = surface.visual_y + body.height * 0.5;
         transform.translation = Vec3::new(body.position.x, y, body.position.y);
     }
 }

@@ -1,6 +1,5 @@
-//! Bevy 2.5D top-down demo application for the 2five engine.
+//! Testbench binary for the 2five engine (not part of the engine API).
 
-mod height_policy;
 mod input;
 mod scenario;
 mod smoke;
@@ -8,6 +7,17 @@ mod visuals;
 
 use bevy::prelude::*;
 use engine::{EnginePlugin, HeightMap, PhysicsSet, PhysicsSettings, SpawnBody, SpawnPrism};
+
+fn testbench_settings() -> PhysicsSettings {
+    PhysicsSettings {
+        step_up: 0.5,
+        step_down: 0.5,
+        gravity: 20.0,
+        layer_height: 2.0,
+        layer_count: 2,
+        ..default()
+    }
+}
 
 fn main() -> AppExit {
     if std::env::args().any(|arg| arg == "--smoke") {
@@ -17,23 +27,17 @@ fn main() -> AppExit {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: "2five — 2.5D top-down physics demo".into(),
+                title: "2five — engine testbench".into(),
                 ..default()
             }),
             ..default()
         }))
         .add_plugins(EnginePlugin::default())
-        .insert_resource(PhysicsSettings {
-            step_up: height_policy::DemoHeightRules::default().step_up,
-            ..default()
-        })
-        .init_resource::<height_policy::DemoHeightRules>()
-        .init_resource::<height_policy::DemoStats>()
+        .insert_resource(testbench_settings())
         .add_systems(Startup, (setup_scenario, visuals::spawn_scene))
         .add_systems(
             Update,
             (
-                input::demo_input,
                 visuals::spawn_prism_visuals,
                 visuals::attach_body_visuals,
                 visuals::sync_body_visuals,
@@ -41,9 +45,7 @@ fn main() -> AppExit {
         )
         .add_systems(
             FixedUpdate,
-            height_policy::demo_height_system
-                .after(PhysicsSet::Overlap)
-                .before(PhysicsSet::Finalize),
+            input::testbench_input.in_set(PhysicsSet::Input),
         )
         .run()
 }
@@ -61,7 +63,7 @@ fn setup_scenario(
         prisms.write(request);
     }
     logging::info!(
-        "2five demo ready: {} — WASD move, Space explosion, Q multi-layer strike, E impulse, R reset",
+        "2five testbench ready: {} — WASD move, Space explosion, Q multi-layer strike, E impulse, R reset",
         visuals::scene_summary()
     );
 }

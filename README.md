@@ -2,49 +2,70 @@
 
 Standalone deterministic 2.5D collision/physics engine for Bevy.
 
-The world is a top-down XZ plane with height on Y. Geometry and entities belong
-to explicit height layers (`LayerId` + `LayerMask`). A `LayerFilter` has a
-membership mask (`layers`) and an interaction mask (`mask`): two objects
-interact only on a shared membership layer allowed by both masks, and also need
-overlapping vertical intervals. Single-layer objects on different layers never
-interact, while multi-layer colliders/queries (for example an upward sword
-strike or an explosion spanning several layers) can hit all covered layers.
-Physics runs in Bevy's `FixedUpdate` at 60 Hz with a defensive timestep clamp.
+The world is a top-down XZ plane with height on Y. Height layers are uniform
+vertical bands configured at physics setup (`PhysicsSettings.layer_height` /
+`layer_count`). A collider's layer membership is derived from its vertical
+interval overlapping those bands, then filtered by `LayerMask` membership and
+interaction masks. Two objects interact only on a shared membership layer
+allowed by both masks and with overlapping vertical intervals; different layers
+never interact even when XZ footprints overlap. Physics runs in Bevy's
+`FixedUpdate` at 60 Hz with a defensive timestep clamp.
+
+The engine itself is not a game: input, scenarios and visuals live in the
+separate top-level `testbench/` binary.
+
+## Features
+
+- **Height surfaces** (`height`): flat/ramp `HeightArea`s with priority,
+  `SurfaceMaterial { friction, viscosity }`, and `SurfaceRole` (`Collision` or
+  `VisualOnly`). Visual-only elevations affect only model height, never
+  colliders, support, layers or friction.
+- **Support and layers** (`engine`): `support_below` queries, uniform layer
+  bands, derived multi-layer collider coverage, step-up/step-down thresholds.
+- **Gravity** (`engine`): separate system that processes entities carrying the
+  `Gravity` marker. Vacuum physics: acceleration from config, mass ignored, no
+  air drag or instant snap on drops.
+- **Ground friction and viscosity** (`dynamics` + `engine`): applied directly
+  to grounded bodies' velocity. Friction deceleration is mass-independent;
+  viscosity is divided by mass so heavier bodies slow less. The engine never
+  reads input; game systems write body velocity in `PhysicsSet::Input`.
+- **Model heights** (`engine`): `SurfaceState { collision_y, visual_y, layer,
+  layers, grounded, material }` is written every fixed tick for another system
+  to position models.
+- **Collision** (`collision` + `dynamics`): swept circle vs rect/OBB, sliding,
+  circle-circle separation, multi-layer filters, impulses and explosions.
 
 ## Architecture
 
 - `crates/logging` — `debug!`, `info!`, `warn!`, `error!` macros. `debug!` is a
   no-op in release builds.
-- `crates/collision` — pure geometry/math: circles, rects, OBBs, single- and
-  multi-layer filters, swept circle vs rect/OBB, sliding contacts, ray casts,
-  and a layer-partitioned spatial hash that indexes multi-layer objects in
-  every covered layer bucket.
-- `crates/height` — pure 2.5D height model and queries: layers, vertical
-  intervals, flat/ramp areas with priority, `height_at`, `support_below`,
-  `smoothing_step` and `gravity_integrate`. Gameplay thresholds and layer
-  transition rules are not baked into this crate; the game passes them in.
-- `crates/dynamics` — pure dynamic simulation: static prisms, dynamic circles,
-  swept sliding movement, circle-circle separation/response, deterministic
-  ordering by body id, and layer-filtered radial impulses/explosions.
-- `crates/engine` — Bevy integration: components, resources, queued ECS
-  messages (`SpawnBody`, `SpawnPrism`, `TeleportBody`, `TransitionLayer`,
-  `ApplyImpulse`, `Explode`), multi-layer builders (`with_layers`,
-  `Explode::multi_layer`), and chained systems in `FixedUpdate`. Height/falling
-  policy is left to game systems; the demo implements it in `height_policy.rs`.
-- `crates/demo` — interactive two-layer Bevy demo and headless smoke scenario.
+- `crates/collision` — pure geometry/math: circles, rects, OBBs, layer filters,
+  swept circle vs rect/OBB, sliding contacts, ray casts, spatial hash.
+- `crates/height` — pure 2.5D height model: layers, vertical intervals, bands,
+  flat/ramp areas with priority, `SurfaceMaterial`, `SurfaceRole`,
+  `height_at`, `visual_height_at`, `support_below`, `gravity_integrate`.
+- `crates/dynamics` — pure dynamic simulation: static prisms, circle bodies,
+  swept sliding movement, separation/response, surface friction/viscosity
+  helpers, deterministic impulses/explosions.
+- `crates/engine` — Bevy integration: components (`PhysicsBody`, `Gravity`,
+  `SurfaceState`, `StableId`, `StaticCollision`), resources (`HeightMap`,
+  `PhysicsSettings`, `EngineStats`), queued messages (`SpawnBody`,
+  `SpawnPrism`, `TeleportBody`, `TransitionLayer`, `ApplyImpulse`, `Explode`),
+  and chained systems in `FixedUpdate`: commands, game input slot, surface
+  forces, movement, overlap, gravity, support, finalize.
+- `testbench/` — separate verification binary: interactive angled-3D view and
+  headless `--smoke` scenario. Not part of the engine API.
 
-## Demo
+## Testbench
 
-The demo is a 2.5D top-down arena rendered in 3D with an angled camera so height
-is visible. It has two overlapping height layers: a ground arena (layer 0) with
-blocks/crates and an upper platform (layer 1) with rails and a crate. A visible
-five-step staircase climbs from layer 0 to layer 1 using the 0.5 m step-up
-threshold. Layer 0 walls/obstacles do not affect layer 1 bodies, and explosions
-only affect bodies on the same layer and overlapping vertical interval.
+`testbench/` renders a two-layer arena with stairs, crates, a visual-only bump
+and ice/bush surfaces. It consumes the engine like a game would: input writes
+body velocities in `PhysicsSet::Input`, and a model-placement system reads
+`SurfaceState.visual_y`.
 
 Controls:
 
-- `W` / `A` / `S` / `D` — move the kinematic player
+- `W` / `A` / `S` / `D` — accelerate the kinematic player
 - `Space` — explosion centered on the player's current layer
 - `Q` — multi-layer upward strike hitting both layer 0 and layer 1
 - `E` — apply an impulse to the nearest same-layer enemy
@@ -59,14 +80,14 @@ just test-release # cargo test --workspace --release
 just fmt          # cargo fmt --all
 just clippy       # cargo clippy --workspace --all-targets -- -D warnings
 just build        # cargo build --workspace
-just run          # cargo run -p demo
-just smoke        # cargo run -p demo -- --smoke
+just run          # cargo run -p testbench
+just smoke        # cargo run -p testbench -- --smoke
 ```
 
 ## Interactive site
 
 `site/index.html` is a self-contained, plain-language explanation page with live
-RU/EN switching, a layer/mask playground and a height-policy stairs demo. Open it
+RU/EN switching, a layer/mask playground and an interactive stairs explanation. Open it
 directly or serve the folder:
 
 ```sh

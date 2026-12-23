@@ -42,18 +42,11 @@
       return (step + 1) * 0.4;
     }
 
-    function surfaceAt(activeLayer, px) {
+    function surfaceAt(px) {
       const stair = stairsHeight(px);
       if (stair !== null) return stair;
-      return activeLayer === 1 ? 2.0 : 0.0;
-    }
-
-    function gameTransition(activeLayer, px, surface) {
-      const onStairs = px >= -2 && px <= 2;
-      if (!onStairs) return null;
-      if (activeLayer === 0 && surface >= 2.0 - 0.01) return 1;
-      if (activeLayer === 1 && surface <= 0.4 + 0.01) return 0;
-      return null;
+      if (px >= 2.0) return 2.0;
+      return 0.0;
     }
 
     function updatePlayLabel() {
@@ -99,15 +92,7 @@
         grounded = true;
       }
 
-      transitioned = false;
-      let surface = surfaceAt(layer, x);
-      const nextLayer = gameTransition(layer, x, surface);
-      if (nextLayer !== null) {
-        layer = nextLayer;
-        transitioned = true;
-        surface = surfaceAt(layer, x);
-      }
-
+      const surface = surfaceAt(x);
       supportInfo = null;
       if (grounded && surface > footY + STEP_UP + 1e-4) {
         decisionKey = "decisionBlocked";
@@ -117,14 +102,13 @@
         const origin = footY + STEP_UP;
         const minHeight = footY - STEP_DOWN;
         if (surface <= origin && surface >= minHeight) {
-          supportInfo = { height: surface, layer };
+          supportInfo = { height: surface, layer: surface >= 2.0 ? 1 : 0 };
         }
         if (supportInfo) {
           if (surface > footY + 0.01) decisionKey = "decisionClimb";
           else if (surface < footY - 0.01) decisionKey = "decisionDescend";
           else decisionKey = "decisionGrounded";
-          const factor = Math.min(1, Math.max(0, RATE * dt));
-          footY += (surface - footY) * factor;
+          footY = surface;
           velocityY = 0;
           grounded = true;
         } else {
@@ -136,7 +120,7 @@
             footY = surface;
             velocityY = 0;
             grounded = true;
-            supportInfo = { height: surface, layer };
+            supportInfo = { height: surface, layer: surface >= 2.0 ? 1 : 0 };
           } else {
             footY = nextY;
           }
@@ -149,20 +133,21 @@
           footY = surface;
           velocityY = 0;
           grounded = true;
-          supportInfo = { height: surface, layer };
+          supportInfo = { height: surface, layer: surface >= 2.0 ? 1 : 0 };
           decisionKey = "decisionGrounded";
         } else {
           footY = nextY;
         }
       }
-      if (transitioned) decisionKey = "decisionTransition";
+      // Uniform layer bands: membership is derived from the collider height.
+      layer = footY >= 2.0 - 1e-3 ? 1 : 0;
     }
 
     function updateReadout() {
       const t = window.TwoFive.t;
       if (sliderOut) sliderOut.textContent = x.toFixed(2);
       if (readLayer) readLayer.textContent = String(layer);
-      if (readSurface) readSurface.textContent = surfaceAt(layer, x).toFixed(2) + " м";
+      if (readSurface) readSurface.textContent = surfaceAt(x).toFixed(2) + " м";
       if (readSupport) {
         if (supportInfo) {
           readSupport.textContent = t("supportFound", {
@@ -227,7 +212,7 @@
       ctx.fillText(t("heightStairs"), mx(-1.95), my(2.28));
 
       const px = mx(x);
-      const surface = surfaceAt(layer, x);
+      const surface = surfaceAt(x);
       const surfacePy = my(surface);
       const footPy = my(footY);
 

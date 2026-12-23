@@ -26,10 +26,10 @@ pub struct SpawnBody {
     pub layer: LayerId,
     pub layers: Option<LayerMask>,
     pub mask: Option<LayerMask>,
-    pub move_intent: Option<MoveIntent>,
+    /// Insert the `Gravity` marker component on this body.
+    pub gravity: bool,
+    pub grounded: bool,
 }
-
-use crate::components::MoveIntent;
 
 impl SpawnBody {
     pub fn dynamic(position: Vec2, radius: f32, height: f32, mass: f32, layer: LayerId) -> Self {
@@ -45,7 +45,8 @@ impl SpawnBody {
             layer,
             layers: None,
             mask: None,
-            move_intent: None,
+            gravity: false,
+            grounded: true,
         }
     }
 
@@ -56,13 +57,14 @@ impl SpawnBody {
             radius,
             height,
             foot_y: 0.0,
-            mass: 0.0,
+            mass: 1.0,
             damping: 0.0,
             kinematic: true,
             layer,
             layers: None,
             mask: None,
-            move_intent: Some(MoveIntent::default()),
+            gravity: false,
+            grounded: true,
         }
     }
 
@@ -86,9 +88,25 @@ impl SpawnBody {
         self
     }
 
-    /// Set a multi-layer collider membership mask.
+    /// Set an explicit multi-layer collider membership override.
     pub fn with_layers(mut self, layers: LayerMask) -> Self {
         self.layers = Some(layers);
+        self
+    }
+
+    /// Insert the `Gravity` marker so the gravity system handles this body.
+    pub fn with_gravity(mut self) -> Self {
+        self.gravity = true;
+        self
+    }
+
+    pub fn with_mass(mut self, mass: f32) -> Self {
+        self.mass = mass.max(1.0e-6);
+        self
+    }
+
+    pub fn with_grounded(mut self, grounded: bool) -> Self {
+        self.grounded = grounded;
         self
     }
 }

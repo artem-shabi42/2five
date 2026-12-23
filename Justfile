@@ -19,7 +19,7 @@ build:
     cargo build --workspace
 
 run:
-    cargo run -p demo
+    cargo run -p testbench
 
 smoke:
-    cargo run -p demo -- --smoke
+    cargo run -p testbench -- --smoke

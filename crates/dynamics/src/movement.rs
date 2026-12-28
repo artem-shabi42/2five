@@ -85,7 +85,8 @@ pub fn depenetrate_circle_from_static(
 }
 
 /// Sweep a circle along `velocity * dt` against static prisms and slide along
-/// contacted surfaces. Layer filtering happens before every sweep.
+/// contacted surfaces. Layer filtering happens before every sweep. Restitution
+/// defaults to zero (no bounce).
 pub fn move_circle_sliding(
     start: Vec2,
     radius: f32,
@@ -95,11 +96,14 @@ pub fn move_circle_sliding(
     interval: VerticalInterval,
     prisms: &[StaticPrism],
 ) -> MoveResult {
-    move_circle_sliding_with_step_up(start, radius, velocity, dt, filter, interval, prisms, 0.0)
+    move_circle_sliding_with_step_up_and_restitution(
+        start, radius, velocity, dt, filter, interval, prisms, 0.0, 0.0,
+    )
 }
 
 /// Swept sliding movement with a game-provided step-up allowance. Static
 /// prisms whose top is no higher than `interval.min_y + step_up` do not block.
+/// Restitution defaults to zero (no bounce).
 #[allow(clippy::too_many_arguments)]
 pub fn move_circle_sliding_with_step_up(
     start: Vec2,
@@ -111,6 +115,58 @@ pub fn move_circle_sliding_with_step_up(
     prisms: &[StaticPrism],
     step_up: f32,
 ) -> MoveResult {
+    move_circle_sliding_with_step_up_and_restitution(
+        start, radius, velocity, dt, filter, interval, prisms, step_up, 0.0,
+    )
+}
+
+/// Swept sliding movement with restitution against static prisms.
+/// `restitution` is clamped to [0, 1] and applied to the normal velocity and
+/// remaining normal displacement on each contact.
+#[allow(clippy::too_many_arguments)]
+pub fn move_circle_sliding_with_restitution(
+    start: Vec2,
+    radius: f32,
+    velocity: Vec2,
+    dt: f32,
+    filter: LayerFilter,
+    interval: VerticalInterval,
+    prisms: &[StaticPrism],
+    restitution: f32,
+) -> MoveResult {
+    move_circle_sliding_with_step_up_and_restitution(
+        start,
+        radius,
+        velocity,
+        dt,
+        filter,
+        interval,
+        prisms,
+        0.0,
+        restitution,
+    )
+}
+
+/// Swept sliding movement with both a step-up allowance and restitution.
+/// Restitution is applied only to prisms that pass layer/interval/step-up
+/// filtering; contact selection remains deterministic by `toi` then prism id.
+#[allow(clippy::too_many_arguments)]
+pub fn move_circle_sliding_with_step_up_and_restitution(
+    start: Vec2,
+    radius: f32,
+    velocity: Vec2,
+    dt: f32,
+    filter: LayerFilter,
+    interval: VerticalInterval,
+    prisms: &[StaticPrism],
+    step_up: f32,
+    restitution: f32,
+) -> MoveResult {
+    let restitution = if restitution.is_finite() {
+        restitution.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     let dt = dt.clamp(0.0, 0.1);
     let mut position = start;
     depenetrate_circle_from_static_with_step_up(
@@ -159,12 +215,12 @@ pub fn move_circle_sliding_with_step_up(
         position += remaining * toi;
         let normal_velocity = velocity.dot(hit.normal);
         if normal_velocity < 0.0 {
-            velocity -= hit.normal * normal_velocity;
+            velocity -= hit.normal * ((1.0 + restitution) * normal_velocity);
         }
         let leftover = remaining * (1.0 - toi);
         let normal_leftover = leftover.dot(hit.normal);
         remaining = if normal_leftover < 0.0 {
-            leftover - hit.normal * normal_leftover
+            leftover - hit.normal * ((1.0 + restitution) * normal_leftover)
         } else {
             leftover
         };
@@ -205,7 +261,7 @@ pub fn step_dynamic_against_static_with_step_up(
     step_up: f32,
 ) -> Vec<MoveHit> {
     let dt = dt.clamp(0.0, 0.1);
-    let result = move_circle_sliding_with_step_up(
+    let result = move_circle_sliding_with_step_up_and_restitution(
         body.position,
         body.radius,
         body.velocity,
@@ -214,6 +270,7 @@ pub fn step_dynamic_against_static_with_step_up(
         body.interval,
         prisms,
         step_up,
+        body.restitution,
     );
     body.position = result.position;
     body.velocity = result.velocity;

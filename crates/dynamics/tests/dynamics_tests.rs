@@ -1,7 +1,8 @@
 use collision::{LayerFilter, LayerId, Rect};
 use dynamics::{
-    apply_explosion, move_circle_sliding, resolve_body_pairs, resolve_circle_pair, BodyId,
-    DynamicBody, Explosion, PrismId, StaticPrism,
+    apply_explosion, move_circle_sliding, move_circle_sliding_with_restitution, resolve_body_pairs,
+    resolve_circle_pair, step_dynamic_against_static, step_dynamic_against_static_with_step_up,
+    BodyId, DynamicBody, Explosion, PrismId, StaticPrism,
 };
 use glam::Vec2;
 use height::VerticalInterval;
@@ -200,4 +201,132 @@ fn deterministic_resolution_order_is_id_sorted() {
         assert_eq!(a.position, b.position);
         assert_eq!(a.velocity, b.velocity);
     }
+}
+
+fn restitution_body(x: f32, velocity_x: f32, restitution: f32) -> DynamicBody {
+    DynamicBody::dynamic(
+        BodyId(1),
+        Vec2::new(x, 0.0),
+        0.4,
+        1.0,
+        layer(0),
+        interval(0.0),
+    )
+    .with_velocity(Vec2::new(velocity_x, 0.0))
+    .with_restitution(restitution)
+}
+
+fn restitution_wall() -> StaticPrism {
+    StaticPrism::from_rect(
+        PrismId(1),
+        Rect::new(Vec2::new(2.0, 0.0), Vec2::new(0.25, 5.0)),
+        VerticalInterval::new(0.0, 3.0),
+        layer(0),
+    )
+}
+
+#[test]
+fn static_restitution_bounces_and_default_is_zero() {
+    let wall = restitution_wall();
+    let contact_x = 2.0 - 0.25 - 0.4;
+    let mut bouncing = restitution_body(1.0, 5.0, 0.5);
+    let hits = step_dynamic_against_static(&mut bouncing, 0.1, &[wall.clone()]);
+    assert!(!hits.is_empty());
+    assert!(
+        (bouncing.velocity.x + 2.5).abs() < 1.0e-4,
+        "normal velocity should reflect with restitution: {:?}",
+        bouncing.velocity
+    );
+    assert!(
+        bouncing.position.x < contact_x,
+        "body should bounce back out of wall"
+    );
+    assert!(bouncing.position.x > 1.0);
+
+    let mut default_body = restitution_body(1.0, 5.0, 0.0);
+    let hits = step_dynamic_against_static(&mut default_body, 0.1, &[wall]);
+    assert!(!hits.is_empty());
+    assert!(
+        default_body.velocity.x.abs() < 1.0e-4,
+        "default restitution must not bounce: {:?}",
+        default_body.velocity
+    );
+    assert!(default_body.position.x <= contact_x + 1.0e-3);
+    assert!(default_body.position.x > contact_x - 0.05);
+}
+
+#[test]
+fn restitution_respects_layer_interval_and_step_up_filters() {
+    let other_layer = StaticPrism::from_rect(
+        PrismId(1),
+        Rect::new(Vec2::new(2.0, 0.0), Vec2::new(0.25, 5.0)),
+        VerticalInterval::new(0.0, 3.0),
+        layer(1),
+    );
+    let mut body = restitution_body(1.0, 5.0, 0.8);
+    let hits = step_dynamic_against_static(&mut body, 0.1, &[other_layer]);
+    assert!(hits.is_empty());
+    assert!((body.velocity.x - 5.0).abs() < 1.0e-5);
+    assert!(body.position.x > 1.4);
+
+    let tall_above = StaticPrism::from_rect(
+        PrismId(2),
+        Rect::new(Vec2::new(2.0, 0.0), Vec2::new(0.25, 5.0)),
+        VerticalInterval::new(2.0, 3.0),
+        layer(0),
+    );
+    let mut body = restitution_body(1.0, 5.0, 0.8);
+    let hits = step_dynamic_against_static(&mut body, 0.1, &[tall_above]);
+    assert!(hits.is_empty());
+    assert!((body.velocity.x - 5.0).abs() < 1.0e-5);
+
+    let low_step = StaticPrism::from_rect(
+        PrismId(3),
+        Rect::new(Vec2::new(2.0, 0.0), Vec2::new(0.25, 5.0)),
+        VerticalInterval::new(0.0, 0.4),
+        layer(0),
+    );
+    let mut body = restitution_body(1.0, 5.0, 0.8);
+    let hits = step_dynamic_against_static_with_step_up(&mut body, 0.1, &[low_step], 0.5);
+    assert!(hits.is_empty(), "step-up low prism must not bounce");
+    assert!((body.velocity.x - 5.0).abs() < 1.0e-5);
+}
+
+#[test]
+fn restitution_is_deterministic_and_order_independent() {
+    let wall_a = restitution_wall();
+    let wall_b = StaticPrism::from_rect(
+        PrismId(2),
+        Rect::new(Vec2::new(2.0, 0.0), Vec2::new(0.25, 5.0)),
+        VerticalInterval::new(0.0, 3.0),
+        layer(0),
+    );
+    let direct = move_circle_sliding_with_restitution(
+        Vec2::new(1.0, 0.0),
+        0.4,
+        Vec2::new(5.0, 1.0),
+        0.1,
+        layer(0),
+        interval(0.0),
+        &[wall_a.clone(), wall_b.clone()],
+        0.35,
+    );
+    let reversed = move_circle_sliding_with_restitution(
+        Vec2::new(1.0, 0.0),
+        0.4,
+        Vec2::new(5.0, 1.0),
+        0.1,
+        layer(0),
+        interval(0.0),
+        &[wall_b, wall_a],
+        0.35,
+    );
+    assert_eq!(direct, reversed);
+    let mut body_a = restitution_body(1.0, 5.0, 0.35);
+    let mut body_b = restitution_body(1.0, 5.0, 0.35);
+    let hits_a = step_dynamic_against_static(&mut body_a, 0.1, &[restitution_wall()]);
+    let hits_b = step_dynamic_against_static(&mut body_b, 0.1, &[restitution_wall()]);
+    assert_eq!(body_a, body_b);
+    assert_eq!(hits_a, hits_b);
+    assert!(body_a.velocity.x < 0.0);
 }

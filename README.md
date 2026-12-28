@@ -34,6 +34,11 @@ separate top-level `testbench/` binary.
   to position models.
 - **Collision** (`collision` + `dynamics`): swept circle vs rect/OBB, sliding,
   circle-circle separation, multi-layer filters, impulses and explosions.
+- **Static restitution** (`dynamics`): per-body `DynamicBody::restitution`
+  (`with_restitution`, default `0`) bounces normal velocity and remaining
+  displacement off static prisms during swept movement; layer, interval and
+  step-up filtering apply before restitution, and contact order stays
+  deterministic by `toi`/prism id.
 
 ## Architecture
 

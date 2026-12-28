@@ -22,6 +22,8 @@ pub struct DynamicBody {
     pub mass: f32,
     pub inv_mass: f32,
     pub damping: f32,
+    /// Restitution [0, 1] for collisions with static prisms (0 = no bounce).
+    pub restitution: f32,
     pub interval: VerticalInterval,
     pub filter: LayerFilter,
     pub kinematic: bool,
@@ -45,6 +47,7 @@ impl DynamicBody {
             mass,
             inv_mass: 1.0 / mass,
             damping: 0.0,
+            restitution: 0.0,
             interval,
             filter,
             kinematic: false,
@@ -66,6 +69,7 @@ impl DynamicBody {
             mass: 0.0,
             inv_mass: 0.0,
             damping: 0.0,
+            restitution: 0.0,
             interval,
             filter,
             kinematic: true,
@@ -79,6 +83,17 @@ impl DynamicBody {
 
     pub fn with_damping(mut self, damping: f32) -> Self {
         self.damping = damping.max(0.0);
+        self
+    }
+
+    /// Set restitution for static-prism collisions, clamped to [0, 1].
+    /// Non-finite values fall back to 0 (no bounce).
+    pub fn with_restitution(mut self, restitution: f32) -> Self {
+        self.restitution = if restitution.is_finite() {
+            restitution.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         self
     }
 

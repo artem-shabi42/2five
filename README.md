@@ -34,6 +34,11 @@ separate top-level `testbench/` binary.
   to position models.
 - **Collision** (`collision` + `dynamics`): swept circle vs rect/OBB, sliding,
   circle-circle separation, multi-layer filters, impulses and explosions.
+- **Particles** (`particles`): static `ParticleSpace` of OBB prisms with
+  `VerticalInterval` tops and `LayerFilter` membership, uniform-grid broad phase
+  without per-query allocations, 3D particle state (`ParticleBody { position,
+  velocity, radius }`), swept side-wall/roof/floor collisions with restitution,
+  drag/gravity integration and stack-allocated hit events (`ParticleHit`).
 - **Static restitution** (`dynamics`): per-body `DynamicBody::restitution`
   (`with_restitution`, default `0`) bounces normal velocity and remaining
   displacement off static prisms during swept movement; layer, interval and
@@ -52,6 +57,9 @@ separate top-level `testbench/` binary.
 - `crates/dynamics` — pure dynamic simulation: static prisms, circle bodies,
   swept sliding movement, separation/response, surface friction/viscosity
   helpers, deterministic impulses/explosions.
+- `crates/particles` — pure particle collision layer: static prism space with
+  broad-phase grid, side/roof/floor swept collisions, restitution/tangential
+  damping, gravity/drag step and deterministic stack-allocated hit events.
 - `crates/engine` — Bevy integration: components (`PhysicsBody`, `Gravity`,
   `SurfaceState`, `StableId`, `StaticCollision`), resources (`HeightMap`,
   `PhysicsSettings`, `EngineStats`), queued messages (`SpawnBody`,
